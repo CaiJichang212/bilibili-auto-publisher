@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Executable CLI entrypoint for bilibili-auto-publisher.
+
+Subcommands: inspect | preview | publish | verify
+Pure Python 3.10+ standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+PLUGIN_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = PLUGIN_ROOT / "skills" / "bilibili-auto-publisher" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import bili_api  # noqa: E402
+import core  # noqa: E402
+import server  # noqa: E402
+
+PREVIEW_PID_FILENAME = ".bili_preview_server.json"
+PREVIEW_LOG_FILENAME = ".bili_preview_server.log"
+
+
+def _print_json(data: dict[str, Any]) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _collect_fused_titles(args: argparse.Namespace) -> list[str]:
+    fused: list[str] = []
+    if getattr(args, "titles_json", None):
+        loaded = json.loads(args.titles_json)
+        if isinstance(loaded, list):
+            fused.extend(str(x).strip() for x in loaded if str(x).strip())
+    if getattr(args, "title_main", None):
+        main_t = str(args.title_main).strip()
+        if main_t:
+            fused = [t for t in fused if t != main_t]
+            fused.insert(0, main_t)
+    for alt in getattr(args, "title_alt", None) or []:
+        s = str(alt).strip()
+        if s and s not in fused:
+            fused.append(s)
+    return fused
+
+
+def _open_browser_safe(url: str) -> None:
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+
+
+def _is_pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _stop_daemon(pack_dir: Path, as_json: bool) -> int:
+    pid_file = pack_dir / PREVIEW_PID_FILENAME
+    if not pid_file.is_file():
+        payload = {"ok": True, "stopped": False, "message": "未找到运行中的预览服务记录"}
+        if as_json:
+            _print_json(payload)
+        else:
+            print(payload["message"])
+        return 0
+
+    try:
+        info = json.loads(pid_file.read_text(encoding="utf-8"))
+    except Exception:
+        info = {}
+    pid = info.get("pid")
+    stopped = False
+    if isinstance(pid, int) and pid > 0 and _is_pid_alive(pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
+            stopped = True
+        except OSError:
+            pass
+    try:
+        pid_file.unlink()
+    except OSError:
+        pass
+
+    payload = {
+        "ok": True,
+        "stopped": stopped,
+        "pid": pid,
+        "pack_dir": str(pack_dir),
+    }
+    if as_json:
+        _print_json(payload)
+    else:
+        print(f"预览服务已停止 (pid={pid})" if stopped else "已清理过期预览服务记录")
+    return 0
+
+
+def _poll_health(url: str, proc: subprocess.Popen[Any], timeout_sec: float = 8.0) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    health_url = url.rstrip("/") + "/api/health"
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            return False
+        try:
+            with urllib.request.urlopen(health_url, timeout=1.0) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+def cmd_inspect(args: argparse.Namespace) -> int:
+    pack_dir = Path(args.pack_dir).resolve()
+    profile = core.load_profile(args.profile)
+    ctx = server.build_initial_context(
+        pack_dir=pack_dir,
+        profile=profile,
+        manual_topic=args.topic,
+        offline=args.offline,
+    )
+    state = server._serialize_state(ctx)
+    if args.json:
+        _print_json(state)
+        return 0
+
+    print(f"素材包: {state['pack_dir']}")
+    print(f"视频: {state['assets']['video']['name']} ({state['assets']['video']['size_bytes']} bytes)")
+    print(f"16:9 封面: {state['assets']['cover_16x9']['name']} ({state['assets']['cover_16x9'].get('width')}x{state['assets']['cover_16x9'].get('height')})")
+    print(f"4:3  封面: {state['assets']['cover_4x3']['name']} ({state['assets']['cover_4x3'].get('width')}x{state['assets']['cover_4x3'].get('height')})")
+    print(f"在线预检: {'成功' if state['online'] else '离线/降级'}")
+    topic = state.get("selected_topic")
+    if topic:
+        print(f"推荐话题: {topic.get('name')} (topic_id={topic.get('topic_id')}, mission_id={topic.get('mission_id')})")
+    print(f"合集数量: {len(state.get('seasons') or [])}")
+    print(f"互动引导卡: {(state.get('guide_card') or {}).get('status_text', '-')}")
+    print("融合候选标题:")
+    for i, t in enumerate(state["fused_titles"], 1):
+        print(f"  {i}. [{len(t)}字] {t}")
+    if state.get("receipt"):
+        print(f"已有发布回执: BV={state['receipt'].get('bvid')}")
+    return 0
+
+
+def cmd_preview(args: argparse.Namespace) -> int:
+    pack_dir = Path(args.pack_dir).resolve()
+    if args.stop:
+        return _stop_daemon(pack_dir, args.json)
+
+    fused = _collect_fused_titles(args)
+    port = int(args.port)
+    url = f"http://127.0.0.1:{port}"
+
+    if args.daemon:
+        # Stop any stale daemon on the same pack_dir first
+        pid_file = pack_dir / PREVIEW_PID_FILENAME
+        if pid_file.is_file():
+            try:
+                old = json.loads(pid_file.read_text(encoding="utf-8"))
+                old_pid = old.get("pid")
+                if isinstance(old_pid, int) and old_pid > 0 and _is_pid_alive(old_pid):
+                    os.kill(old_pid, signal.SIGTERM)
+                    time.sleep(0.25)
+            except Exception:
+                pass
+
+        log_path = pack_dir / PREVIEW_LOG_FILENAME
+        cmd = [
+            sys.executable,
+            str(SCRIPTS_DIR / "server.py"),
+            str(pack_dir),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ]
+        if args.profile:
+            cmd.extend(["--profile", str(args.profile)])
+        if args.topic:
+            cmd.extend(["--topic", str(args.topic)])
+        if args.offline:
+            cmd.append("--offline")
+        if fused:
+            cmd.extend(["--titles-json", json.dumps(fused, ensure_ascii=False)])
+
+        with log_path.open("wb") as log_fh:
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=log_fh,
+                stderr=log_fh,
+                start_new_session=True,
+                close_fds=True,
+            )
+
+        healthy = _poll_health(url, proc, timeout_sec=8.0)
+        if not healthy:
+            tail = ""
+            try:
+                tail = log_path.read_text(encoding="utf-8", errors="replace")[-1000:]
+            except Exception:
+                pass
+            err_payload = {
+                "ok": False,
+                "error": f"预览服务未能在 8 秒内就绪 ({url})",
+                "pid": proc.pid,
+                "log_path": str(log_path),
+                "log_tail": tail,
+            }
+            if args.json:
+                _print_json(err_payload)
+            else:
+                print(err_payload["error"], file=sys.stderr)
+                if tail:
+                    print(tail, file=sys.stderr)
+            return 1
+
+        meta = {
+            "pid": proc.pid,
+            "port": port,
+            "url": url,
+            "log_path": str(log_path),
+            "pack_dir": str(pack_dir),
+        }
+        pid_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        if args.open_browser:
+            _open_browser_safe(url)
+
+        if args.json:
+            _print_json({"ok": True, **meta})
+        else:
+            print(f"预览工作台已启动: {url} (pid={proc.pid})")
+        return 0
+
+    # Foreground mode
+    profile = core.load_profile(args.profile)
+    ctx = server.build_initial_context(
+        pack_dir=pack_dir,
+        profile=profile,
+        fused_titles=fused or None,
+        manual_topic=args.topic,
+        offline=args.offline,
+    )
+    httpd = server.create_studio_server(ctx, host="127.0.0.1", port=port)
+    actual_port = httpd.server_address[1]
+    actual_url = f"http://127.0.0.1:{actual_port}"
+    if args.open_browser:
+        _open_browser_safe(actual_url)
+    if args.json:
+        _print_json({"ok": True, "url": actual_url, "port": actual_port, "pack_dir": str(pack_dir)})
+    else:
+        print(f"预览工作台运行中: {actual_url} (按 Ctrl+C 停止)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
+def cmd_publish(args: argparse.Namespace) -> int:
+    pack_dir = Path(args.pack_dir).resolve()
+    profile = core.load_profile(args.profile)
+    ctx = server.build_initial_context(
+        pack_dir=pack_dir,
+        profile=profile,
+        fused_titles=[args.title] if args.title else None,
+        manual_topic=args.topic,
+        offline=bool(args.dry_run and not args.topic),
+    )
+
+    cfg = dict(ctx["config"])
+    if args.no_season:
+        cfg["season_enabled"] = False
+        cfg["season_id"] = None
+        cfg["section_id"] = None
+    elif args.season_section_id:
+        cfg["season_enabled"] = True
+        cfg["section_id"] = int(args.season_section_id)
+
+    if args.no_adorder:
+        cfg["adorder_enabled"] = False
+
+    dtime: int | None = None
+    if args.at:
+        sched = core.validate_schedule_time(args.at)
+        if not sched.get("valid") or not sched.get("dtime"):
+            err = sched.get("error") or "定时时间无效"
+            if args.json:
+                _print_json({"ok": False, "error": err})
+            else:
+                print(f"错误: {err}", file=sys.stderr)
+            return 2
+        dtime = int(sched["dtime"])
+
+    title = (args.title or ctx["active_title"] or "").strip()
+    selected_topic = ctx.get("selected_topic")
+    custom_tags = list(ctx.get("custom_tags") or [])
+    composed_tags = core.compose_tags(selected_topic, custom_tags)
+    desc = str(ctx.get("desc") or "")
+    dynamic = str(ctx.get("dynamic") or "")
+
+    errors = core.validate_submission_meta(title, composed_tags, desc)
+    if errors:
+        if args.json:
+            _print_json({"ok": False, "errors": errors})
+        else:
+            print("校验失败: " + "；".join(errors), file=sys.stderr)
+        return 2
+
+    guard = core.check_adorder_schedule_guard(
+        adorder_enabled=bool(cfg.get("adorder_enabled")),
+        dtime=dtime,
+        confirmed=bool(args.confirm_adorder_lock),
+    )
+    if guard.get("requires_double_confirm") and not guard.get("confirmed"):
+        err = guard.get("warning") or "视频带货 + 定时发布需传入 --confirm-adorder-lock 二次确认"
+        if args.json:
+            _print_json({"ok": False, "code": "ADORDER_SCHEDULE_LOCK_UNCONFIRMED", "error": err})
+        else:
+            print(f"拦截: {err}", file=sys.stderr)
+        return 2
+
+    submission: dict[str, Any] = {
+        "title": title,
+        "tags": composed_tags,
+        "custom_tags": custom_tags,
+        "selected_topic": selected_topic,
+        "topic_id": selected_topic.get("topic_id") if isinstance(selected_topic, dict) else None,
+        "mission_id": selected_topic.get("mission_id") if isinstance(selected_topic, dict) else None,
+        "desc": desc,
+        "dynamic": dynamic,
+        "tid": int(cfg.get("tid", 231)),
+        "human_type2": cfg.get("human_type2", 1011),
+        "copyright": int(cfg.get("copyright", 1)),
+        "no_reprint": int(cfg.get("no_reprint", 1)),
+        "ai_declaration_enabled": bool(cfg.get("ai_declaration_enabled", True)),
+        "neutral_mark": str(cfg.get("neutral_mark") or "作者声明：该视频使用人工智能合成技术"),
+        "dolby": int(cfg.get("dolby", 1)),
+        "hires": int(cfg.get("hires", 1)),
+        "season_enabled": bool(cfg.get("season_enabled", False)),
+        "season_id": cfg.get("season_id"),
+        "section_id": cfg.get("section_id"),
+        "adorder_enabled": bool(cfg.get("adorder_enabled", False)),
+        "adorder_id": cfg.get("adorder_id"),
+        "adorder_type": int(cfg.get("adorder_type", 2)),
+        "dtime": dtime,
+        "adorder_schedule_confirmed": bool(args.confirm_adorder_lock),
+        "force": bool(args.force),
+        "video_path": str(ctx["video_path"]),
+        "cover_16x9_path": str(ctx["cover_16x9_path"]),
+        "cover_4x3_path": str(ctx["cover_4x3_path"]),
+    }
+
+    if args.dry_run:
+        cmd_preview, extra_fields = bili_api.build_biliup_upload_command(
+            cookie_path=ctx["cookie_path"],
+            video_path=ctx["video_path"],
+            cover_16x9_path=ctx["cover_16x9_path"],
+            cover43_url="<BFS_COVER_4X3_URL>",
+            submission=submission,
+            profile=profile,
+        )
+        payload = {
+            "ok": True,
+            "dry_run": True,
+            "submission": submission,
+            "extra_fields": extra_fields,
+            "command": cmd_preview,
+        }
+        if args.json:
+            _print_json(payload)
+        else:
+            print("Dry-run 校验通过（未执行上传）:")
+            print("标题:", title)
+            print("标签:", ", ".join(composed_tags))
+            print("命令:", " ".join(cmd_preview))
+        return 0
+
+    def _on_event(ev: dict[str, Any]) -> None:
+        if not args.json and ev.get("event") == "step":
+            print(f"[Step {ev.get('step')}] {ev.get('status')}: {ev.get('message')}", flush=True)
+
+    try:
+        receipt = bili_api.execute_publish_pipeline(
+            pack_dir=pack_dir,
+            submission=submission,
+            profile=profile,
+            cookie_path=ctx["cookie_path"],
+            on_event=_on_event,
+        )
+    except Exception as exc:
+        if args.json:
+            _print_json({"ok": False, "error": str(exc)})
+        else:
+            print(f"发布失败: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        _print_json({"ok": True, "receipt": receipt})
+    else:
+        print(f"发布完成！BV: {receipt.get('bvid')}")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    profile = core.load_profile(args.profile)
+    cookie_path = Path(
+        os.path.expanduser(str(profile.get("cookie_path", "~/.bilibili/cookies.json")))
+    )
+    target = args.bvid_or_pack_dir
+    expected: dict[str, Any] | None = None
+    bvid = target
+
+    target_path = Path(target)
+    if target_path.is_dir():
+        receipt = core.load_receipt(target_path.resolve())
+        if not receipt or not receipt.get("bvid"):
+            err = f"目录 {target_path} 下未找到有效的 .bili_publish_receipt.json"
+            if args.json:
+                _print_json({"ok": False, "error": err})
+            else:
+                print(err, file=sys.stderr)
+            return 1
+        bvid = str(receipt["bvid"])
+        expected = receipt.get("submission") or receipt
+
+    result = bili_api.verify_submission(
+        cookie_path=cookie_path,
+        bvid=bvid,
+        expected=expected,
+    )
+    if args.json:
+        _print_json({"ok": True, **result})
+    else:
+        print(f"核验 BV: {result.get('bvid')} (all_passed={result.get('all_passed')})")
+        for chk in result.get("checks") or []:
+            print(f"  - [{chk.get('status')}] {chk.get('label')}: expected={chk.get('expected')} actual={chk.get('actual')}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bili-publish",
+        description="Bilibili Auto Publisher CLI (inspect / preview / publish / verify)",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # inspect
+    p_ins = sub.add_parser("inspect", help="Inspect content pack & run preflight")
+    p_ins.add_argument("pack_dir", help="Content pack directory")
+    p_ins.add_argument("--profile", default=None)
+    p_ins.add_argument("--topic", default=None)
+    p_ins.add_argument("--offline", action="store_true")
+    p_ins.add_argument("--json", action="store_true")
+    p_ins.set_defaults(func=cmd_inspect)
+
+    # preview
+    p_pre = sub.add_parser("preview", help="Launch local visual preview/publish studio")
+    p_pre.add_argument("pack_dir", help="Content pack directory")
+    p_pre.add_argument("--profile", default=None)
+    p_pre.add_argument("--port", type=int, default=18765)
+    p_pre.add_argument("--title-main", default=None)
+    p_pre.add_argument("--title-alt", action="append", default=[])
+    p_pre.add_argument("--titles-json", default=None)
+    p_pre.add_argument("--topic", default=None)
+    p_pre.add_argument("--offline", action="store_true")
+    open_grp = p_pre.add_mutually_exclusive_group()
+    open_grp.add_argument("--open", dest="open_browser", action="store_true", default=False)
+    open_grp.add_argument("--no-open", dest="open_browser", action="store_false")
+    p_pre.add_argument("--daemon", action="store_true")
+    p_pre.add_argument("--stop", action="store_true")
+    p_pre.add_argument("--json", action="store_true")
+    p_pre.set_defaults(func=cmd_preview)
+
+    # publish
+    p_pub = sub.add_parser("publish", help="Publish video via CLI")
+    p_pub.add_argument("pack_dir", help="Content pack directory")
+    mode_grp = p_pub.add_mutually_exclusive_group(required=True)
+    mode_grp.add_argument("--now", action="store_true")
+    mode_grp.add_argument("--at", default=None, help='Scheduled time "YYYY-MM-DD HH:MM"')
+    mode_grp.add_argument("--dry-run", action="store_true")
+    p_pub.add_argument("--profile", default=None)
+    p_pub.add_argument("--title", default=None)
+    p_pub.add_argument("--topic", default=None)
+    p_pub.add_argument("--season-section-id", type=int, default=None)
+    p_pub.add_argument("--no-season", action="store_true")
+    p_pub.add_argument("--no-adorder", action="store_true")
+    p_pub.add_argument("--confirm-adorder-lock", action="store_true")
+    p_pub.add_argument("--force", action="store_true")
+    p_pub.add_argument("--yes", action="store_true")
+    p_pub.add_argument("--json", action="store_true")
+    p_pub.set_defaults(func=cmd_publish)
+
+    # verify
+    p_ver = sub.add_parser("verify", help="Verify an uploaded BV or pack directory receipt")
+    p_ver.add_argument("bvid_or_pack_dir")
+    p_ver.add_argument("--profile", default=None)
+    p_ver.add_argument("--json", action="store_true")
+    p_ver.set_defaults(func=cmd_verify)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

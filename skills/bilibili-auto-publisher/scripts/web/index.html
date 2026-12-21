@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bilibili Auto Publisher · 可视化审阅与发布工作台</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #18191c;
+    --muted: #61666d;
+    --border: #e3e5e7;
+    --pink: #fb7299;
+    --pink-soft: #fff0f4;
+    --blue: #00aeec;
+    --blue-soft: #eaf8ff;
+    --green: #16a34a;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --radius: 12px;
+    --shadow: 0 2px 10px rgba(24, 25, 28, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--pink), var(--blue));
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .brand .sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .status-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+  }
+  .pill.green { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+  .pill.red { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
+  .pill.blue { background: var(--blue-soft); color: #0284c7; border-color: #bae6fd; }
+  .pill.pink { background: var(--pink-soft); color: #e11d48; border-color: #fecdd3; }
+
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 24px 60px;
+  }
+  .banner {
+    display: none;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    font-size: 13px;
+    border: 1px solid;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .banner.show { display: flex; }
+  .banner.warn { background: var(--amber-soft); border-color: #fcd34d; color: #92400e; }
+  .banner.err { background: var(--red-soft); border-color: #fca5a5; color: #991b1b; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(380px, 1.05fr) minmax(440px, 1.25fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1024px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .col { display: flex; flex-direction: column; gap: 18px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+  }
+  .card-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-sub { font-size: 12px; color: var(--muted); }
+
+  /* Media Review Deck */
+  .video-wrap {
+    background: #0f172a;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .video-wrap video {
+    width: 100%;
+    max-height: 320px;
+    display: block;
+    background: #000;
+  }
+  .covers-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 640px) {
+    .covers-grid { grid-template-columns: 1fr; }
+  }
+  .cover-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    background: #fafbfc;
+  }
+  .cover-frame {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #1e293b;
+  }
+  .cover-frame.ratio-16x9 { aspect-ratio: 16 / 9; }
+  .cover-frame.ratio-4x3 { aspect-ratio: 4 / 3; }
+  .cover-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  /* 22% x 28% duration badge safe-zone overlay */
+  .safezone-mask {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 22%;
+    height: 28%;
+    background: rgba(220, 38, 38, 0.34);
+    border-top: 2px dashed #fde047;
+    border-left: 2px dashed #fde047;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 4px 5px;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  .safezone-mask.hidden { opacity: 0; }
+  .safezone-label {
+    font-size: 9px;
+    line-height: 1.15;
+    font-weight: 700;
+    color: #fef08a;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    text-align: right;
+  }
+  .duration-pill {
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .cover-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .cover-badges {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mini-badge {
+    background: #eef1f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Buttons & Inputs */
+  button, .btn {
+    cursor: pointer;
+    font: inherit;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  button:hover:not(:disabled) { border-color: #c9ccd0; background: #f8fafc; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--pink);
+    border-color: var(--pink);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: #f25d88; border-color: #f25d88; }
+  .btn-blue {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .btn-blue:hover:not(:disabled) { background: #0098d1; border-color: #0098d1; }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  input[type="text"], input[type="datetime-local"], select, textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  textarea { resize: vertical; min-height: 92px; }
+
+  /* Toggle Switch */
+  .switch-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    user-select: none;
+  }
+  .switch-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--pink);
+    cursor: pointer;
+  }
+
+  /* Title Workbench */
+  .title-ruler-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+  }
+  .ruler-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 6px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .segmented-preview {
+    font-size: 14px;
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .seg-hook {
+    background: var(--pink-soft);
+    color: #be123c;
+    padding: 2px 4px;
+    border-radius: 4px;
+    border-bottom: 2px solid var(--pink);
+    font-weight: 600;
+  }
+  .seg-divider {
+    display: inline-block;
+    margin: 0 4px;
+    font-size: 11px;
+    color: var(--blue);
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .seg-tail {
+    background: var(--blue-soft);
+    color: #0369a1;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+  .candidate-group { margin-top: 12px; }
+  .candidate-group-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .candidate-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cand-btn {
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .cand-btn.active {
+    border-color: var(--pink);
+    background: var(--pink-soft);
+  }
+  .cand-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: #eef1f5;
+    color: #374151;
+  }
+  .cand-btn.active .cand-tag { background: var(--pink); color: #fff; }
+  .cand-text { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .cand-len {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* 1+9 Tag Matrix */
+  .topic-search-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .search-results {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topic-chip {
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    cursor: pointer;
+  }
+  .topic-chip.activity {
+    border-color: #fbcfe8;
+    background: var(--pink-soft);
+    color: #be123c;
+  }
+  .tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    font-size: 12.5px;
+  }
+  .tag-chip.slot0 {
+    background: var(--pink-soft);
+    border-color: #fecdd3;
+    color: #be123c;
+    font-weight: 600;
+  }
+  .tag-chip.invalid {
+    background: var(--red-soft);
+    border-color: #fca5a5;
+    color: var(--red);
+  }
+  .tag-chip button {
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .tag-chip button:hover { color: var(--text); background: rgba(0,0,0,0.06); }
+
+  /* Config Form */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field.full { grid-column: 1 / -1; }
+  .field-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .toggles-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+  }
+  .schedule-box {
+    padding: 12px;
+    border-radius: 9px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .radio-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+
+  /* Publish Action Bar */
+  .action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* 4-Step SSE & Verification Dashboard */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 640px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  .step-item {
+    padding: 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #fafbfc;
+    font-size: 12px;
+  }
+  .step-item.running { border-color: var(--blue); background: var(--blue-soft); }
+  .step-item.done { border-color: #86efac; background: var(--green-soft); }
+  .step-item.skipped { border-color: #cbd5e1; background: #f1f5f9; }
+  .step-item.error { border-color: #fca5a5; background: var(--red-soft); }
+  .step-num { font-weight: 800; font-size: 11px; color: var(--muted); }
+  .step-name { font-weight: 700; margin: 2px 0; }
+  .step-msg { font-size: 11px; color: var(--muted); word-break: break-word; }
+
+  .verify-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-top: 10px;
+  }
+  .verify-table th, .verify-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .verify-table th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    max-width: 480px;
+    width: 100%;
+    padding: 22px 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+  .modal h3 { margin: 0 0 10px; font-size: 17px; color: var(--red); }
+  .modal p { margin: 0 0 12px; font-size: 13.5px; color: #374151; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">B</div>
+      <div>
+        <h1>Bilibili Auto Publisher · 审阅与发布工作台</h1>
+        <div class="sub" id="packDirLabel">加载中...</div>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span class="pill" id="onlineBadge">预检状态...</span>
+      <span class="pill blue" id="guideCardBadge">互动引导卡...</span>
+      <span class="pill" id="draftStatusBadge">草稿就绪</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="banner warn" id="preflightWarnBanner">
+      <span id="preflightWarnText"></span>
+    </div>
+    <div class="banner err" id="duplicateReceiptBanner">
+      <div>
+        <strong>检测到已存在发布回执：</strong>
+        <span id="receiptInfoText"></span>
+      </div>
+      <label class="switch-label" style="color:#991b1b;font-weight:700;">
+        <input type="checkbox" id="forceRepublishCheck" />
+        强制重新投稿（忽略防重回执）
+      </label>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT COLUMN: Media Deck + SSE Progress -->
+      <div class="col">
+        <section class="card">
+          <div class="card-hd">
+            <h2 class="card-title">1. 媒体与双封面审阅台</h2>
+            <label class="switch-label">
+              <input type="checkbox" id="safeZoneToggle" checked />
+              <span>右下角 22% × 28% 时长角标安全区遮罩</span>
+            </label>
+          </div>
+
+          <div class="video-wrap">
+            <video id="videoPlayer" controls preload="metadata" src="/api/media/video"></video>
+          </div>
+          <div class="cover-meta" style="margin-top:0;margin-bottom:14px;">
+            <span class="card-sub" id="videoFileInfo">视频加载中...</span>
+          </div>
+
+          <div class="covers-grid">
+            <!-- 16:9 Cover -->
+            <div class="cover-box">
+              <div class="cover-frame ratio-16x9">
+                <img id="cover16x9Img" src="/api/media/cover16x9" alt="16:9 封面预览" />
+                <div class="safezone-mask" data-safezone>
+                  <span class="safezone-label">22%×28% 角标禁区</span>
+                  <span class="duration-pill">04:18</span>
+                </div>
+              </div>
+              <div class="cover-meta">
+                <div class="cover-badges">
+                  <span class="mini-badge">16:9</span>
+                  <span class="mini-badge" id="cover16x9Res">-</span>
+                  <span class="mini-badge" id="cover16x9Size">-</span>
+                </div>
+                <button type="button" class="btn-sm" id="pickCover16x9Btn">重选本地封面</button>
+                <input type="file" id="cover16x9Input" accept="image/jpeg,image/png,image/webp" hidden />
+              </div>
+            </div>
+
+            <!-- 4:3 Cover -->
+            <div class="cover-box">
+              <div class="cover-frame ratio-4x3">
+                <img id="cover4x3Img" src="/api/media/cover4x3" alt="4:3 封面预览" />
+                <div class="safezone-mask" data-safezone>
+                  <span class="safezone-label">22%×28% 角标禁区</span>
+                  <span class="duration-pill">04:18</span>
+                </div>
+              </div>
+              <div class="cover-meta">
+                <div class="cover-badges">
+                  <span class="mini-badge">4:3</span>
+                  <span class="mini-badge" id="cover4x3Res">-</span>
+                  <span class="mini-badge" id="cover4x3Size">-</span>
+                </div>
+                <button type="button" class="btn-sm" id="pickCover4x3Btn">重选本地封面</button>
+                <input type="file" id="cover4x3Input" accept="image/jpeg,image/png,image/webp" hidden />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4-Step SSE Progress & Verification Dashboard -->
+        <section class="card" id="publishDashboard">
+          <div class="card-hd">
+            <h2 class="card-title">5. 4 步流式发布与回读核验看板</h2>
+            <span class="pill" id="jobStatusPill">待发布</span>
+          </div>
+
+          <div class="steps">
+            <div class="step-item" id="stepCard1">
+              <div class="step-num">STEP 1</div>
+              <div class="step-name">上传 4:3 封面</div>
+              <div class="step-msg" id="stepMsg1">等待开始</div>
+            </div>
+            <div class="step-item" id="stepCard2">
+              <div class="step-num">STEP 2</div>
+              <div class="step-name">视频与元数据投稿</div>
+              <div class="step-msg" id="stepMsg2">等待开始</div>
+            </div>
+            <div class="step-item" id="stepCard3">
+              <div class="step-num">STEP 3</div>
+              <div class="step-name">未公开直入合集</div>
+              <div class="step-msg" id="stepMsg3">等待开始</div>
+            </div>
+            <div class="step-item" id="stepCard4">
+              <div class="step-num">STEP 4</div>
+              <div class="step-name">回读核验与引导卡</div>
+              <div class="step-msg" id="stepMsg4">等待开始</div>
+            </div>
+          </div>
+
+          <div id="publishResultSummary" style="font-size:13px;margin-bottom:8px;"></div>
+
+          <table class="verify-table" id="verifyTable" style="display:none;">
+            <thead>
+              <tr>
+                <th>核验项</th>
+                <th>预期值</th>
+                <th>实际回读</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="verifyTableBody"></tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: Title + Tags + Config + Publish -->
+      <div class="col">
+        <!-- Title Fusion Workbench -->
+        <section class="card">
+          <div class="card-hd">
+            <h2 class="card-title">2. 标题融合优化工作台（35~55 字最优）</h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="pill" id="titleStatusLamp">0 / 80 字</span>
+              <span class="pill red" id="stuffingWarnPill" style="display:none;">关键词堆砌警告</span>
+            </div>
+          </div>
+
+          <input type="text" id="titleInput" maxlength="100" placeholder="输入或选择融合标题（35~55字最优，硬上限80字）" />
+
+          <div class="title-ruler-box">
+            <div class="ruler-meta">
+              <span><strong>18~22 字</strong> 首屏钩子分界标尺（前段留钩子，后段自然成句含检索词）</span>
+              <span id="hookSplitInfo" class="card-sub">分界位：第 0 字</span>
+            </div>
+            <div class="segmented-preview" id="segmentedTitlePreview"></div>
+          </div>
+
+          <div class="candidate-group">
+            <div class="candidate-group-label">融合推荐候选（点击一键切换）</div>
+            <div class="candidate-list" id="fusedCandidatesList"></div>
+          </div>
+          <div class="candidate-group">
+            <div class="candidate-group-label">.md 原稿 3 标题（点击一键切换）</div>
+            <div class="candidate-list" id="rawCandidatesList"></div>
+          </div>
+        </section>
+
+        <!-- 1+9 Tag Matrix & Live Topic Search -->
+        <section class="card">
+          <div class="card-hd">
+            <h2 class="card-title">3. 1+9 标签矩阵与实时话题搜索</h2>
+            <span class="pill blue" id="tagCountBadge">0 / 10 标签</span>
+          </div>
+
+          <div class="field">
+            <label class="field-label">
+              <span>1 号位：B站官方活动 / 话题标签（自动联动 topic_id + mission_id）</span>
+              <span class="card-sub" id="selectedTopicMeta">未绑定</span>
+            </label>
+            <select id="topicSelect"></select>
+          </div>
+
+          <div class="topic-search-row">
+            <input type="text" id="topicSearchInput" placeholder="输入关键词实时搜索 B 站活动/话题（如：AI、科技、Agent）" />
+            <button type="button" class="btn-blue" id="topicSearchBtn" style="white-space:nowrap;">实时搜话题</button>
+          </div>
+          <div class="search-results" id="topicSearchResults"></div>
+
+          <div class="field" style="margin-top:14px;">
+            <label class="field-label">
+              <span>2~10 号位：去重自定义标签（最多 9 个，单标签 ≤20 字）</span>
+            </label>
+            <div class="topic-search-row" style="margin-top:0;">
+              <input type="text" id="newTagInput" maxlength="20" placeholder="输入新标签后按回车添加" />
+              <button type="button" id="addTagBtn" style="white-space:nowrap;">添加标签</button>
+            </div>
+            <div class="tag-chips" id="tagChipsContainer"></div>
+          </div>
+        </section>
+
+        <!-- Full Config + Schedule + Action Bar -->
+        <section class="card">
+          <div class="card-hd">
+            <h2 class="card-title">4. 「Vibe Coding干货」栏目参数与发布配置</h2>
+            <span class="pill" id="partitionBadge">人工智能 tid=231 / human_type2=1011</span>
+          </div>
+
+          <div class="toggles-row" style="margin-bottom:14px;">
+            <label class="switch-label"><input type="checkbox" id="cfgNoReprint" checked />自制禁转</label>
+            <label class="switch-label"><input type="checkbox" id="cfgAiDecl" checked />含 AI 生成声明</label>
+            <label class="switch-label"><input type="checkbox" id="cfgDolby" checked />杜比音效</label>
+            <label class="switch-label"><input type="checkbox" id="cfgHires" checked />Hi-Res 无损</label>
+            <label class="switch-label" style="color:#be123c;font-weight:700;">
+              <input type="checkbox" id="cfgAdorder" checked />
+              <span id="adorderLabel">视频带货 (adorder)</span>
+            </label>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label class="field-label"><span>加入合集（未公开直入合集）</span></label>
+              <select id="seasonSelect"></select>
+            </div>
+
+            <div class="field full">
+              <label class="field-label">
+                <span>视频简介</span>
+                <span class="card-sub" id="descCharCount">0 / 2000</span>
+              </label>
+              <textarea id="descInput" rows="4" maxlength="2000"></textarea>
+            </div>
+
+            <div class="field full">
+              <label class="field-label">
+                <span>空间动态</span>
+                <button type="button" class="btn-sm" id="syncDynamicBtn">同步简介首段</button>
+              </label>
+              <textarea id="dynamicInput" rows="2"></textarea>
+            </div>
+
+            <div class="field full">
+              <div class="schedule-box">
+                <div class="radio-row">
+                  <label class="switch-label">
+                    <input type="radio" name="scheduleMode" value="immediate" checked />
+                    <strong>立即发布</strong>
+                  </label>
+                  <label class="switch-label">
+                    <input type="radio" name="scheduleMode" value="scheduled" />
+                    <strong>定时发布（≥5 分钟 且 ≤15 天）</strong>
+                  </label>
+                </div>
+                <div id="scheduleInputWrap" style="display:none;">
+                  <input type="datetime-local" id="scheduleAtInput" />
+                  <div class="card-sub" id="scheduleCountdown" style="margin-top:5px;">请选择未来 5 分钟至 15 天内的时间</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <span class="card-sub" id="publishGuardHint">确认信息无误后点击下方按钮开始投稿</span>
+            <div style="display:flex;gap:10px;">
+              <button type="button" id="saveDraftBtn">立即保存草稿</button>
+              <button type="button" class="btn-primary" id="publishBtn">确认并发布到 B 站</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mandatory Adorder + Schedule Double-Confirmation Modal -->
+  <div class="modal-backdrop" id="adorderLockModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>视频带货 + 定时发布 · 定时锁死二次确认</h3>
+      <p>你同时开启了 <strong>视频带货 (adorder)</strong> 与 <strong>定时发布</strong>。</p>
+      <p>根据 B 站投稿机制，带货商品绑定后在定时发布期间可能锁定定时修改或商品配置，提交后如需变更通常需要撤回重投。</p>
+      <p style="font-weight:700;color:#18191c;" id="modalScheduleSummary"></p>
+      <div class="modal-actions">
+        <button type="button" id="modalCancelBtn">取消，返回修改</button>
+        <button type="button" class="btn-primary" id="modalConfirmBtn">我已知晓定时锁死风险，确认发布</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  let state = null;
+  let draftTimer = null;
+  let titleAnalyzeTimer = null;
+  let activeEventSource = null;
+  let publishing = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function fmtBytes(n) {
+    if (!n || n <= 0) return "0 B";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function apiJson(url, opts) {
+    const res = await fetch(url, opts);
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, ok: res.ok, data };
+  }
+
+  function setDraftBadge(text, cls) {
+    const el = $("draftStatusBadge");
+    el.textContent = text;
+    el.className = "pill" + (cls ? " " + cls : "");
+  }
+
+  function scheduleAutoSave() {
+    if (!state) return;
+    setDraftBadge("草稿待保存...", "amber");
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => saveDraft(false), 800);
+  }
+
+  function collectPayload() {
+    const modeRadio = document.querySelector('input[name="scheduleMode"]:checked');
+    const scheduleMode = modeRadio ? modeRadio.value : "immediate";
+    const seasonVal = $("seasonSelect").value;
+    let seasonEnabled = false, seasonId = null, sectionId = null;
+    if (seasonVal && seasonVal.includes(":")) {
+      const [sid, secid] = seasonVal.split(":");
+      seasonEnabled = true;
+      seasonId = Number(sid);
+      sectionId = Number(secid);
+    }
+    return {
+      active_title: $("titleInput").value.trim(),
+      selected_topic: state.selected_topic,
+      custom_tags: state.custom_tags,
+      desc: $("descInput").value,
+      dynamic: $("dynamicInput").value,
+      config: {
+        ...state.config,
+        no_reprint: $("cfgNoReprint").checked ? 1 : 0,
+        ai_declaration_enabled: $("cfgAiDecl").checked,
+        dolby: $("cfgDolby").checked ? 1 : 0,
+        hires: $("cfgHires").checked ? 1 : 0,
+        adorder_enabled: $("cfgAdorder").checked,
+        season_enabled: seasonEnabled,
+        season_id: seasonId,
+        section_id: sectionId,
+        schedule_mode: scheduleMode,
+        schedule_at: $("scheduleAtInput").value || "",
+      },
+    };
+  }
+
+  async function saveDraft(manual) {
+    const payload = collectPayload();
+    const { ok } = await apiJson("/api/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (ok) {
+      const now = new Date();
+      const hhmmss = now.toTimeString().slice(0, 8);
+      setDraftBadge((manual ? "已手动保存 " : "草稿已自动保存 ") + hhmmss, "green");
+    } else {
+      setDraftBadge("草稿保存失败", "red");
+    }
+  }
+
+  function renderTitleAnalysis(analysis) {
+    const len = analysis.length || 0;
+    const lamp = $("titleStatusLamp");
+    lamp.textContent = `${len} / 80 字`;
+    if (len === 0 || len > 80) {
+      lamp.className = "pill red";
+    } else if (analysis.status === "optimal") {
+      lamp.className = "pill green";
+    } else {
+      lamp.className = "pill amber";
+    }
+
+    const stuffPill = $("stuffingWarnPill");
+    if (analysis.stuffing_reasons && analysis.stuffing_reasons.length > 0) {
+      stuffPill.style.display = "inline-flex";
+      stuffPill.title = analysis.stuffing_reasons.join("；");
+    } else {
+      stuffPill.style.display = "none";
+    }
+
+    $("hookSplitInfo").textContent = `首屏分界：第 ${analysis.hook_boundary_idx || 0} 字（推荐 18~22 字）`;
+    const hook = escapeHtml(analysis.hook_preview || "");
+    const tail = escapeHtml(analysis.tail_preview || "");
+    $("segmentedTitlePreview").innerHTML = len === 0
+      ? '<span style="color:var(--muted)">请输入标题...</span>'
+      : `<span class="seg-hook" title="首屏钩子 (1~20字)">${hook}</span>` +
+        (tail ? `<span class="seg-divider">| 18~22字分界 |</span><span class="seg-tail" title="检索长尾">${tail}</span>` : "");
+
+    updatePublishButtonState();
+  }
+
+  function triggerTitleAnalyze() {
+    const title = $("titleInput").value;
+    state.active_title = title;
+    renderCandidateButtons();
+    clearTimeout(titleAnalyzeTimer);
+    titleAnalyzeTimer = setTimeout(async () => {
+      const { ok, data } = await apiJson("/api/title/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (ok && data.analysis) {
+        state.title_analysis = data.analysis;
+        renderTitleAnalysis(data.analysis);
+      }
+    }, 120);
+    scheduleAutoSave();
+  }
+
+  function renderCandidateButtons() {
+    const current = $("titleInput").value.trim();
+    const fusedLabels = ["主推融合", "备选融合 A", "备选融合 B"];
+    const rawLabels = ["原稿主推", "原稿备选 A", "原稿备选 B"];
+
+    const renderList = (elId, list, labels) => {
+      const el = $(elId);
+      el.innerHTML = "";
+      (list || []).forEach((t, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cand-btn" + (current === t.trim() ? " active" : "");
+        btn.innerHTML = `<span class="cand-tag">${labels[i] || ("备选 " + (i + 1))}</span>` +
+          `<span class="cand-text">${escapeHtml(t)}</span>` +
+          `<span class="cand-len">${t.length}字</span>`;
+        btn.addEventListener("click", () => {
+          $("titleInput").value = t;
+          triggerTitleAnalyze();
+        });
+        el.appendChild(btn);
+      });
+    };
+    renderList("fusedCandidatesList", state.fused_titles, fusedLabels);
+    renderList("rawCandidatesList", state.raw_titles, rawLabels);
+  }
+
+  function renderTopicsDropdown() {
+    const sel = $("topicSelect");
+    sel.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "— 不绑定活动/话题（仅使用自定义标签）—";
+    sel.appendChild(noneOpt);
+
+    const list = [...(state.candidate_topics || [])];
+    if (state.selected_topic && state.selected_topic.name) {
+      const exists = list.some((t) => String(t.topic_id) === String(state.selected_topic.topic_id) && t.name === state.selected_topic.name);
+      if (!exists) list.unshift(state.selected_topic);
+    }
+
+    list.forEach((t, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      const badge = (t.mission_id && Number(t.mission_id) > 0)
+        ? `[有奖活动 mission_id=${t.mission_id}]`
+        : "[普通话题]";
+      opt.textContent = `${badge} ${t.name} (topic_id=${t.topic_id || 0})`;
+      opt.dataset.topic = JSON.stringify(t);
+      if (state.selected_topic && state.selected_topic.name === t.name && String(state.selected_topic.topic_id) === String(t.topic_id)) {
+        opt.selected = true;
+      }
+      sel.appendChild(opt);
+    });
+    updateSelectedTopicMeta();
+  }
+
+  function updateSelectedTopicMeta() {
+    const t = state.selected_topic;
+    if (t && t.name) {
+      const m = t.mission_id ? `mission_id=${t.mission_id}` : "普通话题";
+      $("selectedTopicMeta").textContent = `topic_id=${t.topic_id || 0} · ${m}`;
+    } else {
+      $("selectedTopicMeta").textContent = "未绑定活动话题";
+    }
+  }
+
+  function renderTags() {
+    const container = $("tagChipsContainer");
+    container.innerHTML = "";
+    const topicName = state.selected_topic && state.selected_topic.name ? state.selected_topic.name.trim() : "";
+    let total = 0;
+
+    if (topicName) {
+      total += 1;
+      const chip = document.createElement("span");
+      chip.className = "tag-chip slot0";
+      chip.innerHTML = `<span>#1 ${escapeHtml(topicName)}</span>`;
+      container.appendChild(chip);
+    }
+
+    const maxCustom = topicName ? 9 : 10;
+    state.custom_tags = (state.custom_tags || []).slice(0, maxCustom);
+    state.custom_tags.forEach((tag, idx) => {
+      total += 1;
+      const chip = document.createElement("span");
+      chip.className = "tag-chip" + (tag.length > 20 ? " invalid" : "");
+      chip.innerHTML = `<span>${escapeHtml(tag)}</span>` +
+        `<button type="button" title="左移" ${idx === 0 ? "disabled" : ""}>←</button>` +
+        `<button type="button" title="右移" ${idx === state.custom_tags.length - 1 ? "disabled" : ""}>→</button>` +
+        `<button type="button" title="删除">×</button>`;
+      const [leftBtn, rightBtn, delBtn] = chip.querySelectorAll("button");
+      leftBtn.addEventListener("click", () => {
+        if (idx > 0) {
+          [state.custom_tags[idx - 1], state.custom_tags[idx]] = [state.custom_tags[idx], state.custom_tags[idx - 1]];
+          renderTags();
+          scheduleAutoSave();
+        }
+      });
+      rightBtn.addEventListener("click", () => {
+        if (idx < state.custom_tags.length - 1) {
+          [state.custom_tags[idx + 1], state.custom_tags[idx]] = [state.custom_tags[idx], state.custom_tags[idx + 1]];
+          renderTags();
+          scheduleAutoSave();
+        }
+      });
+      delBtn.addEventListener("click", () => {
+        state.custom_tags.splice(idx, 1);
+        renderTags();
+        scheduleAutoSave();
+      });
+      container.appendChild(chip);
+    });
+
+    $("tagCountBadge").textContent = `${total} / 10 标签`;
+    updatePublishButtonState();
+  }
+
+  function addCustomTag() {
+    const val = $("newTagInput").value.trim();
+    if (!val) return;
+    if (val.length > 20) {
+      alert("单个标签长度不能超过 20 字");
+      return;
+    }
+    const topicName = state.selected_topic && state.selected_topic.name ? state.selected_topic.name.trim() : "";
+    const maxCustom = topicName ? 9 : 10;
+    if (state.custom_tags.length >= maxCustom) {
+      alert(`自定义标签最多 ${maxCustom} 个（总计 ≤10 个）`);
+      return;
+    }
+    const lower = val.toLowerCase();
+    if (lower === topicName.toLowerCase() || state.custom_tags.some((t) => t.toLowerCase() === lower)) {
+      $("newTagInput").value = "";
+      return;
+    }
+    state.custom_tags.push(val);
+    $("newTagInput").value = "";
+    renderTags();
+    scheduleAutoSave();
+  }
+
+  function renderSeasons() {
+    const sel = $("seasonSelect");
+    sel.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "不加入合集";
+    sel.appendChild(noneOpt);
+
+    const seasons = [...(state.seasons || [])];
+    const cfg = state.config || {};
+    if (cfg.season_id && cfg.section_id) {
+      const found = seasons.some((s) => Number(s.season_id) === Number(cfg.season_id) && Number(s.section_id) === Number(cfg.section_id));
+      if (!found) {
+        seasons.unshift({
+          season_id: cfg.season_id,
+          section_id: cfg.section_id,
+          season_title: state.profile.profile_name || "默认合集",
+          section_title: "正片",
+          ep_count: 0,
+        });
+      }
+    }
+
+    seasons.forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = `${s.season_id}:${s.section_id}`;
+      opt.textContent = `${s.season_title} · ${s.section_title || "正片"} (${s.season_id} / ${s.section_id}${s.ep_count ? ", " + s.ep_count + "集" : ""})`;
+      if (cfg.season_enabled && Number(cfg.season_id) === Number(s.season_id) && Number(cfg.section_id) === Number(s.section_id)) {
+        opt.selected = true;
+      }
+      sel.appendChild(opt);
+    });
+  }
+
+  function checkScheduleValidity() {
+    const modeRadio = document.querySelector('input[name="scheduleMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : "immediate";
+    const wrap = $("scheduleInputWrap");
+    if (mode !== "scheduled") {
+      wrap.style.display = "none";
+      return { valid: true, mode: "immediate", text: "立即发布" };
+    }
+    wrap.style.display = "block";
+    const val = $("scheduleAtInput").value;
+    const hint = $("scheduleCountdown");
+    if (!val) {
+      hint.textContent = "请选择定时发布时间（≥5 分钟 且 ≤15 天）";
+      hint.style.color = "var(--amber)";
+      return { valid: false, mode: "scheduled", text: "未选择时间" };
+    }
+    const targetMs = new Date(val).getTime();
+    const diffSec = Math.floor((targetMs - Date.now()) / 1000);
+    if (isNaN(diffSec) || diffSec < 300) {
+      hint.textContent = "时间过近：定时发布必须距离当前时间 ≥ 5 分钟";
+      hint.style.color = "var(--red)";
+      return { valid: false, mode: "scheduled", text: "时间过近" };
+    }
+    if (diffSec > 15 * 86400) {
+      hint.textContent = "时间过远：定时发布不可超过 15 天";
+      hint.style.color = "var(--red)";
+      return { valid: false, mode: "scheduled", text: "超过15天" };
+    }
+    const days = Math.floor(diffSec / 86400);
+    const hrs = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const countdown = `${days ? days + "天 " : ""}${hrs}小时 ${mins}分钟后发布`;
+    hint.textContent = `定时校验通过：${val.replace("T", " ")}（${countdown}）`;
+    hint.style.color = "var(--green)";
+    return { valid: true, mode: "scheduled", text: val.replace("T", " ") };
+  }
+
+  function updatePublishButtonState() {
+    if (!state) return;
+    const titleLen = $("titleInput").value.trim().length;
+    const sched = checkScheduleValidity();
+    const hasReceipt = Boolean(state.receipt && state.receipt.bvid);
+    const forceChecked = $("forceRepublishCheck").checked;
+    const blockedByReceipt = hasReceipt && !forceChecked;
+    const blockedByTitle = titleLen === 0 || titleLen > 80;
+    const blockedBySched = !sched.valid;
+
+    const btn = $("publishBtn");
+    btn.disabled = publishing || blockedByReceipt || blockedByTitle || blockedBySched;
+
+    if (blockedByReceipt) {
+      $("publishGuardHint").textContent = "当前素材包已有投稿回执，需勾选顶部「强制重新投稿」后方可再次发布";
+    } else if (blockedByTitle) {
+      $("publishGuardHint").textContent = "标题字数需在 1~80 字之间（推荐 35~55 字）";
+    } else if (blockedBySched) {
+      $("publishGuardHint").textContent = "请修正定时发布时间（≥5 分钟且 ≤15 天）";
+    } else {
+      $("publishGuardHint").textContent = "所有本地校验已通过，点击按钮后将实时推送 4 步发布与核验进度";
+    }
+  }
+
+  function renderReceiptBanner() {
+    const banner = $("duplicateReceiptBanner");
+    if (state.receipt && state.receipt.bvid) {
+      banner.classList.add("show");
+      $("receiptInfoText").textContent = `BV号 ${state.receipt.bvid}（已投递于 ${state.receipt.published_at || state.receipt.timestamp || "历史记录"}），为防重复误投已默认锁定发布按钮。`;
+    } else {
+      banner.classList.remove("show");
+    }
+  }
+
+  async function handleCoverUpload(slot, file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const { ok, data } = await apiJson("/api/cover/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slot,
+          filename: file.name,
+          data_base64: reader.result,
+        }),
+      });
+      if (!ok || !data.ok) {
+        alert(data.error || "封面替换失败");
+        return;
+      }
+      const info = data.cover_info || {};
+      const resStr = info.width && info.height ? `${info.width}×${info.height}` : "未知分辨率";
+      if (slot === "16x9") {
+        $("cover16x9Img").src = data.media_url;
+        $("cover16x9Res").textContent = resStr;
+        $("cover16x9Size").textContent = fmtBytes(info.size_bytes);
+      } else {
+        $("cover4x3Img").src = data.media_url;
+        $("cover4x3Res").textContent = resStr;
+        $("cover4x3Size").textContent = fmtBytes(info.size_bytes);
+      }
+      setDraftBadge("封面已更新并保存", "green");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetDashboard() {
+    for (let i = 1; i <= 4; i++) {
+      $("stepCard" + i).className = "step-item";
+      $("stepMsg" + i).textContent = "等待执行";
+    }
+    $("verifyTable").style.display = "none";
+    $("verifyTableBody").innerHTML = "";
+    $("publishResultSummary").innerHTML = "";
+    $("jobStatusPill").textContent = "发布中...";
+    $("jobStatusPill").className = "pill blue";
+  }
+
+  function renderVerificationChecks(checks) {
+    if (!Array.isArray(checks) || checks.length === 0) return;
+    $("verifyTable").style.display = "table";
+    const tbody = $("verifyTableBody");
+    tbody.innerHTML = "";
+    const statusMap = {
+      pass: { cls: "green", label: "通过" },
+      pending: { cls: "amber", label: "待生效" },
+      warn: { cls: "amber", label: "注意" },
+      fail: { cls: "red", label: "失败" },
+    };
+    checks.forEach((c) => {
+      const st = statusMap[c.status] || { cls: "", label: c.status };
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><strong>${escapeHtml(c.label || c.key)}</strong></td>` +
+        `<td>${escapeHtml(c.expected ?? "-")}</td>` +
+        `<td>${escapeHtml(c.actual ?? "-")}</td>` +
+        `<td><span class="pill ${st.cls}">${st.label}</span></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function handleSseEvent(ev) {
+    if (ev.event === "step" && ev.step >= 1 && ev.step <= 4) {
+      const card = $("stepCard" + ev.step);
+      const msg = $("stepMsg" + ev.step);
+      card.className = "step-item " + (ev.status || "running");
+      msg.textContent = ev.message || ev.status || "";
+      if (ev.data && Array.isArray(ev.data.checks)) {
+        renderVerificationChecks(ev.data.checks);
+      }
+    } else if (ev.event === "complete") {
+      publishing = false;
+      $("jobStatusPill").textContent = "发布与核验完成";
+      $("jobStatusPill").className = "pill green";
+      const receipt = ev.receipt || {};
+      state.receipt = receipt;
+      renderReceiptBanner();
+      if (receipt.bvid) {
+        $("publishResultSummary").innerHTML = `<strong>投稿成功！</strong> BV 号：<a href="https://www.bilibili.com/video/${encodeURIComponent(receipt.bvid)}" target="_blank" rel="noopener">${escapeHtml(receipt.bvid)}</a>`;
+      }
+      if (receipt.verification && Array.isArray(receipt.verification.checks)) {
+        renderVerificationChecks(receipt.verification.checks);
+      }
+      updatePublishButtonState();
+    } else if (ev.event === "error") {
+      publishing = false;
+      $("jobStatusPill").textContent = "发布失败";
+      $("jobStatusPill").className = "pill red";
+      $("publishResultSummary").innerHTML = `<span style="color:var(--red);font-weight:700;">错误：${escapeHtml(ev.error || ev.message || "未知错误")}</span>`;
+      updatePublishButtonState();
+    }
+  }
+
+  async function startPublish(adorderConfirmed) {
+    const payload = collectPayload();
+    payload.adorder_schedule_confirmed = Boolean(adorderConfirmed);
+    payload.force = $("forceRepublishCheck").checked;
+    payload.schedule_mode = payload.config.schedule_mode;
+    payload.schedule_at = payload.config.schedule_at;
+
+    publishing = true;
+    updatePublishButtonState();
+    resetDashboard();
+
+    const { status, ok, data } = await apiJson("/api/publish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!ok || !data.ok) {
+      publishing = false;
+      updatePublishButtonState();
+      $("jobStatusPill").textContent = "校验拦截";
+      $("jobStatusPill").className = "pill red";
+      $("publishResultSummary").innerHTML = `<span style="color:var(--red);font-weight:700;">${escapeHtml(data.error || ("HTTP " + status))}</span>`;
+      return;
+    }
+
+    const jobId = data.job_id;
+    if (activeEventSource) activeEventSource.close();
+    const es = new EventSource("/api/publish/stream?job_id=" + encodeURIComponent(jobId));
+    activeEventSource = es;
+
+    const onMsg = (e) => {
+      try {
+        const parsed = JSON.parse(e.data);
+        handleSseEvent(parsed);
+        if (parsed.event === "complete" || parsed.event === "error") {
+          es.close();
+        }
+      } catch (_) {}
+    };
+    es.addEventListener("step", onMsg);
+    es.addEventListener("complete", onMsg);
+    es.addEventListener("error", (e) => {
+      if (e.data) {
+        onMsg(e);
+      } else {
+        es.close();
+      }
+    });
+  }
+
+  function onPublishClick() {
+    const payload = collectPayload();
+    const adorderOn = Boolean(payload.config.adorder_enabled);
+    const isScheduled = payload.config.schedule_mode === "scheduled";
+    if (adorderOn && isScheduled) {
+      $("modalScheduleSummary").textContent = `当前配置：视频带货 (${payload.config.adorder_id || "已开启"}) + 定时发布 (${(payload.config.schedule_at || "").replace("T", " ")})`;
+      $("adorderLockModal").classList.add("open");
+      return;
+    }
+    startPublish(false);
+  }
+
+  async function init() {
+    const { ok, data } = await apiJson("/api/state");
+    if (!ok) {
+      alert("无法加载工作台状态");
+      return;
+    }
+    state = data;
+    $("packDirLabel").textContent = state.pack_dir;
+
+    // Top status pills
+    if (state.online) {
+      $("onlineBadge").textContent = "在线预检成功";
+      $("onlineBadge").className = "pill green";
+    } else {
+      $("onlineBadge").textContent = "离线模式 / 预检降级";
+      $("onlineBadge").className = "pill amber";
+    }
+
+    const gc = state.guide_card || {};
+    $("guideCardBadge").textContent = gc.status_text || (gc.auto_create ? "互动引导卡 auto_create=true" : "互动引导卡未启用");
+    $("guideCardBadge").className = "pill " + (gc.verified_live ? "green" : "blue");
+
+    if (state.preflight_errors && state.preflight_errors.length > 0) {
+      $("preflightWarnBanner").classList.add("show");
+      $("preflightWarnText").textContent = "预检提示：" + state.preflight_errors.join("；");
+    }
+
+    // Media
+    const v = state.assets.video;
+    $("videoFileInfo").textContent = `${v.name} · ${fmtBytes(v.size_bytes)}`;
+    const c16 = state.assets.cover_16x9;
+    $("cover16x9Img").src = c16.media_url;
+    $("cover16x9Res").textContent = c16.width && c16.height ? `${c16.width}×${c16.height}` : "未知";
+    $("cover16x9Size").textContent = fmtBytes(c16.size_bytes);
+    const c43 = state.assets.cover_4x3;
+    $("cover4x3Img").src = c43.media_url;
+    $("cover4x3Res").textContent = c43.width && c43.height ? `${c43.width}×${c43.height}` : "未知";
+    $("cover4x3Size").textContent = fmtBytes(c43.size_bytes);
+
+    // Title
+    $("titleInput").value = state.active_title || "";
+    renderTitleAnalysis(state.title_analysis || {});
+    renderCandidateButtons();
+
+    // Topics & Tags
+    renderTopicsDropdown();
+    renderTags();
+
+    // Config
+    const cfg = state.config || {};
+    $("partitionBadge").textContent = `人工智能 tid=${cfg.tid} / human_type2=${cfg.human_type2 ?? "-"}`;
+    $("cfgNoReprint").checked = Boolean(cfg.no_reprint);
+    $("cfgAiDecl").checked = Boolean(cfg.ai_declaration_enabled);
+    $("cfgDolby").checked = Boolean(cfg.dolby);
+    $("cfgHires").checked = Boolean(cfg.hires);
+    $("cfgAdorder").checked = Boolean(cfg.adorder_enabled);
+    $("adorderLabel").textContent = `视频带货 (${cfg.adorder_id || "未配置"})`;
+    $("descInput").value = state.desc || "";
+    $("descCharCount").textContent = `${(state.desc || "").length} / 2000`;
+    $("dynamicInput").value = state.dynamic || "";
+    renderSeasons();
+
+    if (cfg.schedule_mode === "scheduled") {
+      document.querySelector('input[name="scheduleMode"][value="scheduled"]').checked = true;
+      $("scheduleAtInput").value = cfg.schedule_at || "";
+    }
+    checkScheduleValidity();
+    renderReceiptBanner();
+    updatePublishButtonState();
+  }
+
+  // Event bindings
+  $("safeZoneToggle").addEventListener("change", (e) => {
+    document.querySelectorAll("[data-safezone]").forEach((el) => {
+      el.classList.toggle("hidden", !e.target.checked);
+    });
+  });
+  $("pickCover16x9Btn").addEventListener("click", () => $("cover16x9Input").click());
+  $("pickCover4x3Btn").addEventListener("click", () => $("cover4x3Input").click());
+  $("cover16x9Input").addEventListener("change", (e) => handleCoverUpload("16x9", e.target.files[0]));
+  $("cover4x3Input").addEventListener("change", (e) => handleCoverUpload("4x3", e.target.files[0]));
+
+  $("titleInput").addEventListener("input", triggerTitleAnalyze);
+  $("topicSelect").addEventListener("change", (e) => {
+    const opt = e.target.selectedOptions[0];
+    state.selected_topic = opt && opt.dataset.topic ? JSON.parse(opt.dataset.topic) : null;
+    updateSelectedTopicMeta();
+    renderTags();
+    scheduleAutoSave();
+  });
+
+  async function doTopicSearch() {
+    const kw = $("topicSearchInput").value.trim();
+    const box = $("topicSearchResults");
+    box.innerHTML = '<span class="card-sub">搜索中...</span>';
+    const { ok, data } = await apiJson("/api/topics/search?q=" + encodeURIComponent(kw));
+    box.innerHTML = "";
+    const topics = (data && data.topics) || [];
+    if (!ok || topics.length === 0) {
+      box.innerHTML = `<span class="card-sub">${escapeHtml((data && data.error) || "未找到匹配话题")}</span>`;
+      return;
+    }
+    topics.slice(0, 12).forEach((t) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isAct = Boolean(t.mission_id && Number(t.mission_id) > 0);
+      btn.className = "topic-chip" + (isAct ? " activity" : "");
+      btn.textContent = (isAct ? "🏆 " : "# ") + t.name + (isAct ? ` (mission=${t.mission_id})` : "");
+      btn.addEventListener("click", () => {
+        state.selected_topic = t;
+        renderTopicsDropdown();
+        renderTags();
+        scheduleAutoSave();
+      });
+      box.appendChild(btn);
+    });
+  }
+  $("topicSearchBtn").addEventListener("click", doTopicSearch);
+  $("topicSearchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doTopicSearch(); } });
+
+  $("addTagBtn").addEventListener("click", addCustomTag);
+  $("newTagInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addCustomTag(); } });
+
+  $("descInput").addEventListener("input", () => {
+    $("descCharCount").textContent = `${$("descInput").value.length} / 2000`;
+    scheduleAutoSave();
+  });
+  $("dynamicInput").addEventListener("input", scheduleAutoSave);
+  $("syncDynamicBtn").addEventListener("click", () => {
+    const firstPara = ($("descInput").value || "").split(/\n\s*\n/)[0].trim();
+    $("dynamicInput").value = firstPara;
+    scheduleAutoSave();
+  });
+
+  ["cfgNoReprint", "cfgAiDecl", "cfgDolby", "cfgHires", "cfgAdorder", "seasonSelect"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      scheduleAutoSave();
+      updatePublishButtonState();
+    });
+  });
+
+  document.querySelectorAll('input[name="scheduleMode"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      checkScheduleValidity();
+      updatePublishButtonState();
+      scheduleAutoSave();
+    });
+  });
+  $("scheduleAtInput").addEventListener("input", () => {
+    checkScheduleValidity();
+    updatePublishButtonState();
+    scheduleAutoSave();
+  });
+  $("forceRepublishCheck").addEventListener("change", updatePublishButtonState);
+  $("saveDraftBtn").addEventListener("click", () => saveDraft(true));
+  $("publishBtn").addEventListener("click", onPublishClick);
+
+  $("modalCancelBtn").addEventListener("click", () => $("adorderLockModal").classList.remove("open"));
+  $("modalConfirmBtn").addEventListener("click", () => {
+    $("adorderLockModal").classList.remove("open");
+    startPublish(true);
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "profile_name": "Vibe Coding干货",
+  "cookie_path": "~/.bilibili/cookies.json",
+  "submit": "web",
+  "line": "bda2",
+  "limit": 2,
+  "tid": 231,
+  "human_type2": 1011,
+  "copyright": 1,
+  "no_reprint": 1,
+  "neutral_mark": "作者声明：该视频使用人工智能合成技术",
+  "dolby": 1,
+  "hires": 1,
+  "season_id": 9847713,
+  "section_id": 11064112,
+  "adorder_id": 929388965213737000,
+  "adorder_type": 2,
+  "title_mode": "fused_35_55",
+  "dynamic_mode": "desc_first_paragraph",
+  "topic_mode": "auto_activity_plus_9_custom",
+  "topic_search_keywords": ["B站AI", "科技", "AI"],
+  "auto_create_guide_card": true,
+  "notes": {
+    "guide_card": "账号已开启B站服务端新投稿自动添加关注&三连互动组件(auto_create=true)",
+    "schedule": "支持立即发布或定时发布（≥5分钟且≤15天），经顶层 biliup upload --submit web 规避旧版4小时拦截",
+    "tags": "1个B站活动/话题标签（绑定 topic_id + mission_id）+ 9个去重自定义标签"
+  }
+}

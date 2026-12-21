@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+cookies.json
+.bili_publish_draft.json
+.bili_publish_receipt.json
+.bili_preview_server.json
+.bili_covers/

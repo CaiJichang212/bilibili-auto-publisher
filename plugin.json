@@ -1,0 +1,12 @@
+{
+  "name": "bilibili-auto-publisher",
+  "displayName": "Bilibili Auto Publisher",
+  "version": "1.0.0",
+  "description": "Pure-stdlib Bilibili Creator Studio automation with 35-55 char semantic title fusion, dual 16:9/4:3 cover review with duration safe-zone overlay, 1+9 activity topic binding, 5m-15d scheduling via biliup upload --submit web, SSE streaming publish, and readback verification.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "检查当前素材包并生成 3 组融合标题，拉起 B 站可视化预览台",
+    "预检素材包的双封面、1+9 活动话题与定时配置，准备投稿审阅",
+    "核验最新投稿的 BV 号回读状态、合集挂载与互动引导卡"
+  ]
+}
