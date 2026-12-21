@@ -4,12 +4,25 @@ A zero-dependency (pure Python 3.10+ stdlib) Antigravity plugin for Bilibili Cre
 
 ---
 
+## Visual Preview Studio
+
+### Media Review, Dual Covers & Semantic Title Fusion
+![Visual Preview Studio — Media Review, Dual Covers & Semantic Title Fusion](assets/工作台1.png)
+
+### 1+9 Tag Matrix, Scheduling & 4-Step Streaming Publish Dashboard
+![Visual Preview Studio — 1+9 Tag Matrix, Scheduling & 4-Step Streaming Publish Dashboard](assets/工作台2.png)
+
+---
+
 ## Architecture & Directory Layout
 
 ```text
 bilibili-auto-publisher/
 ├── plugin.json                              # Antigravity plugin manifest
-├── assets/logo.svg                          # High-contrast transparent 256×256 SVG icon
+├── assets/
+│   ├── logo.svg                             # High-contrast transparent 256×256 SVG icon
+│   ├── 工作台1.png                          # Studio screenshot: media review, dual covers & title fusion
+│   └── 工作台2.png                          # Studio screenshot: 1+9 tags, scheduling & publish readback dashboard
 ├── bin/bili-publish                         # Pure-stdlib CLI entrypoint (inspect / preview / publish / verify)
 ├── profiles/vibe-coding-ganhuo.json         # Built-in column template (merges ~/.bilibili/profiles/*.json)
 ├── skills/bilibili-auto-publisher/
