@@ -898,7 +898,15 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             with self.server.state_lock:
                 pack_dir = str(self.server.studio_context["pack_dir"])
-            self._send_json(HTTPStatus.OK, {"ok": True, "pack_dir": pack_dir})
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "service": "bilibili-auto-publisher",
+                    "pid": os.getpid(),
+                    "pack_dir": pack_dir,
+                },
+            )
             return
 
         if path == "/api/state":

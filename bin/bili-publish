@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -110,18 +111,157 @@ def _stop_daemon(pack_dir: Path, as_json: bool) -> int:
     return 0
 
 
-def _poll_health(url: str, proc: subprocess.Popen[Any], timeout_sec: float = 8.0) -> bool:
+def _is_port_in_use(host: str, port: int) -> bool:
+    if port <= 0:
+        return False
+    try:
+        with socket.create_connection((host, port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def _wait_for_port_release(host: str, port: int, timeout_sec: float = 3.0) -> bool:
     deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if not _is_port_in_use(host, port):
+            return True
+        time.sleep(0.1)
+    return not _is_port_in_use(host, port)
+
+
+def _terminate_pid_and_wait(pid: int, timeout_sec: float = 3.0) -> bool:
+    if not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
+        return False
+    if not _is_pid_alive(pid):
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return False
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if not _is_pid_alive(pid):
+            return True
+        time.sleep(0.1)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+    kill_deadline = time.monotonic() + 1.0
+    while time.monotonic() < kill_deadline:
+        if not _is_pid_alive(pid):
+            return True
+        time.sleep(0.05)
+    return not _is_pid_alive(pid)
+
+
+def _probe_studio_health(url: str, timeout_sec: float = 1.0) -> dict[str, Any] | None:
     health_url = url.rstrip("/") + "/api/health"
+    try:
+        with urllib.request.urlopen(health_url, timeout=timeout_sec) as resp:
+            if resp.status != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and data.get("ok") is True and "pack_dir" in data:
+                return data
+    except Exception:
+        return None
+    return None
+
+
+def _cleanup_pid_file_if_matches(pid_file: Path, expected_pid: int | None = None) -> None:
+    if not pid_file.is_file():
+        return
+    if expected_pid is not None:
+        try:
+            info = json.loads(pid_file.read_text(encoding="utf-8"))
+            if info.get("pid") != expected_pid:
+                return
+        except Exception:
+            return
+    try:
+        pid_file.unlink()
+    except OSError:
+        pass
+
+
+def _stop_existing_studio_on_port(
+    host: str,
+    port: int,
+    target_pack_dir: Path,
+) -> tuple[bool, str | None]:
+    """Stop any stale preview daemon for target_pack_dir or occupying host:port."""
+    # 1. Stop stale daemon recorded on the same pack_dir first
+    pid_file = target_pack_dir / PREVIEW_PID_FILENAME
+    if pid_file.is_file():
+        try:
+            old = json.loads(pid_file.read_text(encoding="utf-8"))
+            old_pid = old.get("pid")
+            if isinstance(old_pid, int) and old_pid > 0:
+                _terminate_pid_and_wait(old_pid)
+        except Exception:
+            pass
+        _cleanup_pid_file_if_matches(pid_file)
+
+    if port <= 0 or not _is_port_in_use(host, port):
+        return True, None
+
+    # 2. Port is occupied: check whether another bilibili-auto-publisher studio owns it
+    url = f"http://{host}:{port}"
+    health = _probe_studio_health(url, timeout_sec=1.5)
+    if health is not None:
+        old_pid = health.get("pid")
+        old_pack_raw = str(health.get("pack_dir") or "").strip()
+        old_pack_dir = Path(old_pack_raw) if old_pack_raw else None
+
+        # Legacy server fallback: /api/health lacked pid, read from old_pack_dir/.bili_preview_server.json
+        if not (isinstance(old_pid, int) and old_pid > 0) and old_pack_dir is not None:
+            old_pid_file = old_pack_dir / PREVIEW_PID_FILENAME
+            if old_pid_file.is_file():
+                try:
+                    old_meta = json.loads(old_pid_file.read_text(encoding="utf-8"))
+                    candidate_pid = old_meta.get("pid")
+                    if isinstance(candidate_pid, int) and candidate_pid > 0:
+                        old_pid = candidate_pid
+                except Exception:
+                    pass
+
+        if isinstance(old_pid, int) and old_pid > 0:
+            _terminate_pid_and_wait(old_pid)
+            if old_pack_dir is not None:
+                _cleanup_pid_file_if_matches(old_pack_dir / PREVIEW_PID_FILENAME, expected_pid=old_pid)
+            _wait_for_port_release(host, port, timeout_sec=3.0)
+
+    if _is_port_in_use(host, port):
+        return (
+            False,
+            f"端口 {port} 已被其他进程占用且无法自动释放，请使用 --port 指定其他端口或先停止占用该端口的进程",
+        )
+    return True, None
+
+
+def _poll_health(
+    url: str,
+    proc: subprocess.Popen[Any],
+    expected_pack_dir: Path,
+    timeout_sec: float = 15.0,
+) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    expected_resolved = expected_pack_dir.resolve()
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             return False
-        try:
-            with urllib.request.urlopen(health_url, timeout=1.0) as resp:
-                if resp.status == 200:
-                    return True
-        except Exception:
-            pass
+        health = _probe_studio_health(url, timeout_sec=1.0)
+        if health is not None:
+            health_pid = health.get("pid")
+            health_pack_raw = str(health.get("pack_dir") or "").strip()
+            try:
+                pack_matches = bool(health_pack_raw) and Path(health_pack_raw).resolve() == expected_resolved
+            except Exception:
+                pack_matches = False
+            if health_pid == proc.pid and pack_matches:
+                return True
         time.sleep(0.2)
     return False
 
@@ -168,17 +308,16 @@ def cmd_preview(args: argparse.Namespace) -> int:
     url = f"http://127.0.0.1:{port}"
 
     if args.daemon:
-        # Stop any stale daemon on the same pack_dir first
+        # Stop any stale daemon on the same pack_dir or occupying the target port
         pid_file = pack_dir / PREVIEW_PID_FILENAME
-        if pid_file.is_file():
-            try:
-                old = json.loads(pid_file.read_text(encoding="utf-8"))
-                old_pid = old.get("pid")
-                if isinstance(old_pid, int) and old_pid > 0 and _is_pid_alive(old_pid):
-                    os.kill(old_pid, signal.SIGTERM)
-                    time.sleep(0.25)
-            except Exception:
-                pass
+        port_ok, port_err = _stop_existing_studio_on_port("127.0.0.1", port, pack_dir)
+        if not port_ok:
+            err_payload = {"ok": False, "error": port_err, "port": port, "pack_dir": str(pack_dir)}
+            if args.json:
+                _print_json(err_payload)
+            else:
+                print(port_err, file=sys.stderr)
+            return 1
 
         log_path = pack_dir / PREVIEW_LOG_FILENAME
         cmd = [
@@ -209,8 +348,10 @@ def cmd_preview(args: argparse.Namespace) -> int:
                 close_fds=True,
             )
 
-        healthy = _poll_health(url, proc, timeout_sec=8.0)
+        healthy = _poll_health(url, proc, expected_pack_dir=pack_dir, timeout_sec=15.0)
         if not healthy:
+            if proc.poll() is None:
+                _terminate_pid_and_wait(proc.pid, timeout_sec=2.0)
             tail = ""
             try:
                 tail = log_path.read_text(encoding="utf-8", errors="replace")[-1000:]
@@ -218,7 +359,7 @@ def cmd_preview(args: argparse.Namespace) -> int:
                 pass
             err_payload = {
                 "ok": False,
-                "error": f"预览服务未能在 8 秒内就绪 ({url})",
+                "error": f"预览服务未能在 15 秒内就绪 ({url})",
                 "pid": proc.pid,
                 "log_path": str(log_path),
                 "log_tail": tail,
@@ -250,6 +391,14 @@ def cmd_preview(args: argparse.Namespace) -> int:
         return 0
 
     # Foreground mode
+    if port != 0:
+        port_ok, port_err = _stop_existing_studio_on_port("127.0.0.1", port, pack_dir)
+        if not port_ok:
+            if args.json:
+                _print_json({"ok": False, "error": port_err, "port": port, "pack_dir": str(pack_dir)})
+            else:
+                print(port_err, file=sys.stderr)
+            return 1
     profile = core.load_profile(args.profile)
     ctx = server.build_initial_context(
         pack_dir=pack_dir,

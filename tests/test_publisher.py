@@ -906,21 +906,40 @@ class TestStudioServerAndPackaging(unittest.TestCase):
         for token in ("22%", "28%", "18~22", "adorder", "EventSource"):
             self.assertIn(token, html, f"Expected studio HTML to contain {token!r}")
 
-        # Verify two-column layout: leftCol (1, 3, 5) and rightCol (2, 4)
+        # Verify dual-column (1,3 | 2,4) + bottom full-width Card 5 layout
         left_idx = html.index('id="leftCol"')
         right_idx = html.index('id="rightCol"')
-        self.assertLess(left_idx, right_idx)
+        dash_idx = html.index('id="publishDashboard"')
+        self.assertTrue(left_idx < right_idx < dash_idx, "publishDashboard must appear after rightCol")
+
         left_html = html[left_idx:right_idx]
-        right_html = html[right_idx:]
+        right_html = html[right_idx:dash_idx]
+        dash_html = html[dash_idx:]
 
-        media_idx = left_html.index('id="cardMedia"')
-        tags_idx = left_html.index('id="cardTags"')
-        dash_idx = left_html.index('id="publishDashboard"')
-        self.assertTrue(media_idx < tags_idx < dash_idx, "leftCol must order cardMedia -> cardTags -> publishDashboard")
+        self.assertLess(left_html.index('id="cardMedia"'), left_html.index('id="cardTags"'))
+        self.assertNotIn('id="publishDashboard"', left_html)
 
-        title_idx = right_html.index('id="cardTitle"')
-        config_idx = right_html.index('id="cardConfig"')
-        self.assertLess(title_idx, config_idx, "rightCol must order cardTitle -> cardConfig")
+        self.assertLess(right_html.index('id="cardTitle"'), right_html.index('cardConfig"'))
+        self.assertNotIn('id="publishDashboard"', right_html)
+
+        # Verify narrow-viewport stepper @media rule comes AFTER base .step-item / .step-msg rules
+        style_block = html[: html.index("</style>")]
+        self.assertGreater(
+            style_block.index("@media (max-width: 720px)"),
+            style_block.index(".step-item.error .step-msg"),
+            "Narrow stepper @media block must appear after base .step-item/.step-msg CSS rules",
+        )
+
+        for ctrl_id in (
+            'id="stepperTrack"',
+            'id="stepperFillBar"',
+            'id="verifyAttentionList"',
+            'id="verifyPassedGrid"',
+            'id="togglePassedChecksBtn"',
+            'id="saveDraftBtn"',
+            'id="publishBtn"',
+        ):
+            self.assertIn(ctrl_id, dash_html, f"Expected publishDashboard to contain {ctrl_id}")
 
     def test_api_state_and_range_video_and_mutations(self) -> None:
         # GET /api/state
@@ -1081,6 +1100,75 @@ class TestStudioServerAndPackaging(unittest.TestCase):
         self.assertTrue(cli_path.exists(), "bin/bili-publish must exist")
         mode = cli_path.stat().st_mode
         self.assertTrue(bool(mode & stat.S_IXUSR), "bin/bili-publish must be executable")
+
+    def test_api_health_includes_pid_and_daemon_replaces_stale_pack_on_same_port(self) -> None:
+        # 1. Verify /api/health returns service, pid, and pack_dir
+        status, health, _ = http_request_json(f"{self.base_url}/api/health")
+        self.assertEqual(status, 200)
+        self.assertTrue(health.get("ok"))
+        self.assertEqual(health.get("service"), "bilibili-auto-publisher")
+        self.assertEqual(health.get("pid"), os.getpid())
+        self.assertEqual(Path(health["pack_dir"]).resolve(), self.pack_dir.resolve())
+
+        # 2. Spawn daemon on pack A, then switch to pack B on the exact same port
+        import socket
+        import subprocess
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+
+        cli_path = str(PLUGIN_ROOT / "bin" / "bili-publish")
+        pack_a = create_mock_pack(self.tmp_path / "pack-a")
+        pack_b = create_mock_pack(self.tmp_path / "pack-b")
+
+        try:
+            r1 = subprocess.run(
+                [sys.executable, cli_path, "preview", str(pack_a), "--daemon", "--offline", "--port", str(port), "--json"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            )
+            d1 = json.loads(r1.stdout)
+            self.assertTrue(d1.get("ok"))
+            pid1 = d1["pid"]
+
+            status1, h1, _ = http_request_json(f"http://127.0.0.1:{port}/api/health")
+            self.assertEqual(status1, 200)
+            self.assertEqual(h1["pid"], pid1)
+            self.assertEqual(Path(h1["pack_dir"]).resolve(), pack_a.resolve())
+
+            # Now launch pack_b on the same port without manually stopping pack_a
+            r2 = subprocess.run(
+                [sys.executable, cli_path, "preview", str(pack_b), "--daemon", "--offline", "--port", str(port), "--json"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            )
+            d2 = json.loads(r2.stdout)
+            self.assertTrue(d2.get("ok"))
+            pid2 = d2["pid"]
+            self.assertNotEqual(pid1, pid2)
+
+            status2, h2, _ = http_request_json(f"http://127.0.0.1:{port}/api/health")
+            self.assertEqual(status2, 200)
+            self.assertEqual(h2["pid"], pid2)
+            self.assertEqual(Path(h2["pack_dir"]).resolve(), pack_b.resolve())
+        finally:
+            subprocess.run(
+                [sys.executable, cli_path, "preview", str(pack_b), "--stop", "--json"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            subprocess.run(
+                [sys.executable, cli_path, "preview", str(pack_a), "--stop", "--json"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
 
 
 if __name__ == "__main__":

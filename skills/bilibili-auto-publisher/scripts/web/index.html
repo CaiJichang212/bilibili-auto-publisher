@@ -3,26 +3,30 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Bilibili Auto Publisher · 可视化审阅与发布工作台</title>
+<title>Bilibili Auto Publisher · 工作台</title>
 <style>
   :root {
-    --bg: #f4f6f9;
+    --bg: #f4f5f7;
     --card: #ffffff;
-    --text: #18191c;
-    --muted: #61666d;
-    --border: #e3e5e7;
-    --pink: #fb7299;
-    --pink-soft: #fff0f4;
-    --blue: #00aeec;
-    --blue-soft: #eaf8ff;
+    --surface: #fafafa;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --text: #18181b;
+    --muted: #71717a;
+    --rose: #e11d48;
+    --rose-hover: #be123c;
+    --rose-soft: #fff1f2;
     --green: #16a34a;
-    --green-soft: #ecfdf5;
+    --green-soft: #f0fdf4;
     --amber: #d97706;
     --amber-soft: #fffbeb;
     --red: #dc2626;
     --red-soft: #fef2f2;
-    --radius: 12px;
-    --shadow: 0 2px 10px rgba(24, 25, 28, 0.05);
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+    --radius-card: 6px;
+    --radius-ctrl: 4px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body {
@@ -30,152 +34,233 @@
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
     background: var(--bg);
     color: var(--text);
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
   }
+
+  /* Compact Pro Topbar */
   .topbar {
     position: sticky;
     top: 0;
     z-index: 30;
-    background: rgba(255,255,255,0.95);
-    backdrop-filter: blur(8px);
+    background: #ffffff;
     border-bottom: 1px solid var(--border);
-    padding: 12px 24px;
+    padding: 8px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    min-width: 0;
   }
   .brand-logo {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, var(--pink), var(--blue));
-    color: #fff;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    background: #18181b;
+    color: #ffffff;
     display: grid;
     place-items: center;
-    font-weight: 800;
-    font-size: 16px;
+    font-weight: 700;
+    font-size: 13px;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
   }
+  .brand-text { min-width: 0; }
   .brand h1 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
   .brand .sub {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 560px;
   }
-  .status-pills {
+  .status-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0;
     flex-wrap: wrap;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
-  .pill {
+  .status-item {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--border);
-    background: #fff;
+    padding: 2px 10px;
     color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
   }
-  .pill.green { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
-  .pill.amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
-  .pill.red { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
-  .pill.blue { background: var(--blue-soft); color: #0284c7; border-color: #bae6fd; }
-  .pill.pink { background: var(--pink-soft); color: #e11d48; border-color: #fecdd3; }
+  .status-item + .status-item {
+    border-left: 1px solid var(--border);
+  }
+  .status-item.green { color: var(--green); }
+  .status-item.amber { color: var(--amber); }
+  .status-item.red { color: var(--red); }
+  .status-item.blue { color: var(--text); }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-item.green .status-dot, .badge.green .status-dot { background: var(--green); }
+  .status-item.amber .status-dot, .badge.amber .status-dot { background: var(--amber); }
+  .status-item.red .status-dot, .badge.red .status-dot { background: var(--red); }
+  .status-item.blue .status-dot, .badge.blue .status-dot { background: var(--blue); }
+  .status-item.rose .status-dot, .badge.rose .status-dot { background: var(--rose); }
+
+  /* Compact Flat Badges (4px radius) */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: var(--radius-ctrl);
+    font-size: 11.5px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .badge.green { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
+  .badge.amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+  .badge.red { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
+  .badge.blue { background: var(--blue-soft); color: var(--blue); border-color: #bfdbfe; }
+  .badge.rose { background: var(--rose-soft); color: var(--rose); border-color: #fecdd3; }
 
   .container {
     max-width: 1440px;
     margin: 0 auto;
-    padding: 20px 24px 60px;
+    padding: 12px 16px 32px;
   }
+
+  /* Banners */
   .banner {
     display: none;
-    padding: 12px 16px;
-    border-radius: var(--radius);
-    margin-bottom: 16px;
-    font-size: 13px;
-    border: 1px solid;
+    padding: 8px 12px;
+    border-radius: var(--radius-ctrl);
+    margin-bottom: 12px;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+    border-left-width: 3px;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+    background: #ffffff;
   }
   .banner.show { display: flex; }
-  .banner.warn { background: var(--amber-soft); border-color: #fcd34d; color: #92400e; }
-  .banner.err { background: var(--red-soft); border-color: #fca5a5; color: #991b1b; }
+  .banner.warn { background: var(--amber-soft); border-color: #fde68a; border-left-color: var(--amber); color: #92400e; }
+  .banner.err { background: var(--red-soft); border-color: #fecaca; border-left-color: var(--red); color: #991b1b; }
 
+  /* Page Topology: Dual-Column (1,3 | 2,4) + Bottom Full-Width (5) */
   .grid {
     display: grid;
-    grid-template-columns: minmax(400px, 1fr) minmax(420px, 1.08fr);
-    gap: 20px;
-    align-items: start;
+    grid-template-columns: minmax(390px, 1fr) minmax(420px, 1.08fr);
+    gap: 12px;
+    align-items: stretch;
   }
-  .col { display: flex; flex-direction: column; gap: 18px; }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  #cardTags,
+  #cardConfig {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
   @media (max-width: 1024px) {
-    .grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; align-items: start; }
     .col { display: contents; }
+    #cardTags, #cardConfig { flex: initial; }
     #cardMedia { order: 1; }
     #cardTitle { order: 2; }
     #cardTags { order: 3; }
     #cardConfig { order: 4; }
-    #publishDashboard { order: 5; }
   }
 
+  /* Flat Bordered Cards (zero box-shadow) */
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 18px 20px;
+    border-radius: var(--radius-card);
+    box-shadow: none;
+    padding: 12px 14px;
+    min-width: 0;
   }
   .card-hd {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 10px;
     flex-wrap: wrap;
   }
   .card-title {
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 13.5px;
+    font-weight: 600;
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    letter-spacing: -0.01em;
+    color: var(--text);
   }
-  .card-sub { font-size: 12px; color: var(--muted); }
+  .card-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
 
-  /* Media Review Deck */
+  /* Card 1: Media Review Deck */
   .video-wrap {
-    background: #0f172a;
-    border-radius: 10px;
+    background: #09090b;
+    border-radius: var(--radius-ctrl);
     overflow: hidden;
-    margin-bottom: 14px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
   }
   .video-wrap video {
     width: 100%;
-    max-height: 320px;
+    max-height: 248px;
     display: block;
     background: #000;
   }
+  .video-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
   .covers-grid {
     display: grid;
-    grid-template-columns: 1.25fr 1fr;
-    gap: 14px;
+    grid-template-columns: 1.24fr 1fr;
+    gap: 10px;
     align-items: start;
   }
   @media (max-width: 640px) {
@@ -183,16 +268,17 @@
   }
   .cover-box {
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-    background: #fafbfc;
+    border-radius: var(--radius-ctrl);
+    padding: 8px;
+    background: var(--surface);
+    min-width: 0;
   }
   .cover-frame {
     position: relative;
     width: 100%;
     overflow: hidden;
-    border-radius: 8px;
-    background: #1e293b;
+    border-radius: 3px;
+    background: #18181b;
   }
   .cover-frame.ratio-16x9 { aspect-ratio: 16 / 9; }
   .cover-frame.ratio-4x3 { aspect-ratio: 4 / 3; }
@@ -210,249 +296,276 @@
     width: 22%;
     height: 28%;
     background: rgba(220, 38, 38, 0.34);
-    border-top: 2px dashed #fde047;
-    border-left: 2px dashed #fde047;
+    border-top: 1.5px dashed #fde047;
+    border-left: 1.5px dashed #fde047;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     justify-content: space-between;
-    padding: 4px 5px;
+    padding: 3px 4px;
     pointer-events: none;
     transition: opacity 0.15s ease;
   }
   .safezone-mask.hidden { opacity: 0; }
   .safezone-label {
     font-size: 9px;
-    line-height: 1.15;
+    line-height: 1.1;
     font-weight: 700;
     color: #fef08a;
     text-shadow: 0 1px 2px rgba(0,0,0,0.85);
     text-align: right;
   }
   .duration-pill {
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(0, 0, 0, 0.8);
     color: #fff;
     font-size: 10px;
     font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: var(--mono);
   }
   .cover-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: nowrap;
     gap: 6px;
-    margin-top: 8px;
-    flex-wrap: wrap;
+    margin-top: 7px;
   }
-  .cover-badges {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
+  .cover-meta-info {
     font-size: 11px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
-  }
-  .mini-badge {
-    background: #eef1f5;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
-  /* Buttons & Inputs */
+  /* Controls & Buttons */
   button, .btn {
     cursor: pointer;
     font: inherit;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: #fff;
+    border-radius: var(--radius-ctrl);
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
     color: var(--text);
-    padding: 6px 12px;
-    font-size: 13px;
-    font-weight: 600;
-    transition: all 0.15s ease;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.12s ease, border-color 0.12s ease;
+    white-space: nowrap;
   }
-  button:hover:not(:disabled) { border-color: #c9ccd0; background: #f8fafc; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button:hover:not(:disabled) {
+    background: #f4f4f5;
+    border-color: #a1a1aa;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-primary {
-    background: var(--pink);
-    border-color: var(--pink);
-    color: #fff;
+    background: var(--rose);
+    border-color: var(--rose);
+    color: #ffffff;
+    font-weight: 600;
   }
-  .btn-primary:hover:not(:disabled) { background: #f25d88; border-color: #f25d88; }
-  .btn-blue {
-    background: var(--blue);
-    border-color: var(--blue);
-    color: #fff;
+  .btn-primary:hover:not(:disabled) {
+    background: var(--rose-hover);
+    border-color: var(--rose-hover);
   }
-  .btn-blue:hover:not(:disabled) { background: #0098d1; border-color: #0098d1; }
-  .btn-sm { padding: 4px 9px; font-size: 12px; }
+  .btn-dark {
+    background: #18181b;
+    border-color: #18181b;
+    color: #ffffff;
+  }
+  .btn-dark:hover:not(:disabled) {
+    background: #27272a;
+    border-color: #27272a;
+  }
+  .btn-sm { padding: 3px 8px; font-size: 11.5px; }
 
   input[type="text"], input[type="datetime-local"], select, textarea {
     width: 100%;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 11px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-ctrl);
+    padding: 6px 9px;
     font: inherit;
-    font-size: 13.5px;
+    font-size: 12.5px;
     color: var(--text);
-    background: #fff;
+    background: #ffffff;
     outline: none;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.12s ease;
   }
-  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
-  textarea { resize: vertical; min-height: 92px; }
+  input:focus, select:focus, textarea:focus { border-color: #18181b; }
+  textarea { resize: vertical; line-height: 1.45; }
 
-  /* Toggle Switch */
   .switch-label {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--text);
     user-select: none;
+    white-space: nowrap;
   }
-  .switch-label input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--pink);
+  .switch-label input[type="checkbox"],
+  .switch-label input[type="radio"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: #18181b;
     cursor: pointer;
   }
 
-  /* Title Workbench */
+  /* Card 2: Title Workbench */
   .title-ruler-box {
-    margin-top: 10px;
-    padding: 10px 12px;
-    border-radius: 9px;
-    background: #f8fafc;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface);
     border: 1px solid var(--border);
   }
   .ruler-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
-    margin-bottom: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 5px;
     gap: 8px;
     flex-wrap: wrap;
   }
   .segmented-preview {
-    font-size: 14px;
-    line-height: 1.7;
+    font-size: 13px;
+    line-height: 1.65;
     word-break: break-all;
   }
   .seg-hook {
-    background: var(--pink-soft);
-    color: #be123c;
-    padding: 2px 4px;
-    border-radius: 4px;
-    border-bottom: 2px solid var(--pink);
+    color: var(--text);
     font-weight: 600;
+    border-bottom: 1.5px solid #18181b;
+    padding-bottom: 1px;
   }
   .seg-divider {
     display: inline-block;
-    margin: 0 4px;
+    margin: 0 5px;
     font-size: 11px;
-    color: var(--blue);
-    font-weight: 700;
-    vertical-align: middle;
+    font-family: var(--mono);
+    color: var(--rose);
+    font-weight: 600;
+    vertical-align: baseline;
   }
   .seg-tail {
-    background: var(--blue-soft);
-    color: #0369a1;
-    padding: 2px 4px;
-    border-radius: 4px;
-  }
-  .candidate-group { margin-top: 12px; }
-  .candidate-group-label {
-    font-size: 12px;
     color: var(--muted);
-    margin-bottom: 6px;
+  }
+  .candidate-group { margin-top: 9px; }
+  .candidate-group-label {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 4px;
     font-weight: 600;
   }
   .candidate-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
   .cand-btn {
     text-align: left;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    font-weight: 500;
-    font-size: 13px;
+    gap: 7px;
+    padding: 5px 8px;
+    font-weight: 400;
+    font-size: 12px;
+    border-color: var(--border);
+    background: #ffffff;
+    white-space: normal;
   }
   .cand-btn.active {
-    border-color: var(--pink);
-    background: var(--pink-soft);
+    border-color: #18181b;
+    background: #f4f4f5;
   }
   .cand-tag {
     flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: #eef1f5;
-    color: #374151;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #f4f4f5;
+    border: 1px solid var(--border);
+    color: #3f3f46;
   }
-  .cand-btn.active .cand-tag { background: var(--pink); color: #fff; }
-  .cand-text { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .cand-btn.active .cand-tag {
+    background: #18181b;
+    border-color: #18181b;
+    color: #ffffff;
+  }
+  .cand-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .cand-len {
     flex-shrink: 0;
     font-size: 11px;
     color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
   }
 
-  /* 1+9 Tag Matrix */
+  /* Card 3: 1+9 Tag Matrix */
   .topic-search-row {
     display: flex;
-    gap: 8px;
-    margin-top: 8px;
+    gap: 6px;
+    margin-top: 7px;
   }
   .search-results {
-    margin-top: 8px;
+    margin-top: 7px;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
   }
   .topic-chip {
-    font-size: 12px;
-    padding: 4px 9px;
-    border-radius: 999px;
+    font-size: 11.5px;
+    padding: 2px 7px;
+    border-radius: var(--radius-ctrl);
     border: 1px solid var(--border);
-    background: #f8fafc;
+    background: var(--surface);
+    color: var(--text);
     cursor: pointer;
   }
   .topic-chip.activity {
-    border-color: #fbcfe8;
-    background: var(--pink-soft);
-    color: #be123c;
+    border-color: #fecdd3;
+    background: var(--rose-soft);
+    color: var(--rose-hover);
   }
   .tag-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 10px;
+    align-content: flex-start;
+    gap: 5px;
+    margin-top: 8px;
+    flex: 1 1 auto;
   }
   .tag-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px 8px;
-    border-radius: 7px;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    font-size: 12.5px;
+    gap: 3px;
+    padding: 3px 7px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    line-height: 1.3;
   }
   .tag-chip.slot0 {
-    background: var(--pink-soft);
-    border-color: #fecdd3;
-    color: #be123c;
-    font-weight: 600;
+    background: #18181b;
+    border-color: #18181b;
+    color: #ffffff;
+    font-weight: 500;
   }
   .tag-chip.invalid {
     background: var(--red-soft);
@@ -460,104 +573,411 @@
     color: var(--red);
   }
   .tag-chip button {
-    padding: 0 4px;
+    padding: 0 3px;
     border: none;
     background: transparent;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--muted);
   }
   .tag-chip button:hover { color: var(--text); background: rgba(0,0,0,0.06); }
 
-  /* Config Form */
+  /* Card 4: Config Form */
   .form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
   }
-  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
-  .field { display: flex; flex-direction: column; gap: 5px; }
-  .field.full { grid-column: 1 / -1; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field.full { width: 100%; }
+  .field-grow {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .field-grow textarea {
+    flex: 1 1 auto;
+    min-height: 82px;
+  }
+  .tags-custom-field {
+    flex: 1 1 auto;
+    margin-top: 10px;
+  }
   .field-label {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: #374151;
+    color: #27272a;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }
   .toggles-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
-    padding: 10px 12px;
-    background: #f8fafc;
-    border-radius: 9px;
+    gap: 10px 14px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border-radius: var(--radius-ctrl);
     border: 1px solid var(--border);
+    margin-bottom: 10px;
   }
   .schedule-box {
-    padding: 12px;
-    border-radius: 9px;
-    background: #f8fafc;
+    padding: 9px 10px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface);
     border: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
-  .radio-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .radio-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 
-  /* Publish Action Bar */
-  .action-bar {
+  /* Card 5: Full-Width Publish Toolbar + Connected Stepper + Verification Panel */
+  .publish-hd {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-  }
-
-  /* 4-Step SSE & Verification Dashboard */
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
     margin-bottom: 14px;
   }
-  @media (max-width: 640px) { .steps { grid-template-columns: repeat(2, 1fr); } }
-  .step-item {
-    padding: 10px;
-    border-radius: 9px;
-    border: 1px solid var(--border);
-    background: #fafbfc;
-    font-size: 12px;
+  .publish-hd-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
   }
-  .step-item.running { border-color: var(--blue); background: var(--blue-soft); }
-  .step-item.done { border-color: #86efac; background: var(--green-soft); }
-  .step-item.skipped { border-color: #cbd5e1; background: #f1f5f9; }
-  .step-item.error { border-color: #fca5a5; background: var(--red-soft); }
-  .step-num { font-weight: 800; font-size: 11px; color: var(--muted); }
-  .step-name { font-weight: 700; margin: 2px 0; }
-  .step-msg { font-size: 11px; color: var(--muted); word-break: break-word; }
+  .publish-hd-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
 
-  .verify-table {
-    width: 100%;
-    border-collapse: collapse;
+  /* Connected Horizontal Stepper */
+  .stepper-container {
+    position: relative;
+    padding: 2px 0 4px;
+  }
+  .stepper-track {
+    position: absolute;
+    left: 12.5%;
+    right: 12.5%;
+    top: 13px;
+    height: 2px;
+    background: var(--border);
+    z-index: 1;
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .stepper-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--rose);
+    transition: width 0.25s ease, background-color 0.2s ease;
+  }
+  .stepper-fill.complete { background: var(--green); }
+  .stepper-fill.error { background: var(--red); }
+
+  .stepper-nodes {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .step-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    min-width: 0;
+  }
+  .step-node {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-strong);
+    background: #ffffff;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--mono);
+    display: grid;
+    place-items: center;
+    transition: all 0.18s ease;
+  }
+  .step-item.running .step-node {
+    border-color: var(--rose);
+    color: var(--rose);
+    background: var(--rose-soft);
+    animation: stepPulse 1.3s ease-in-out infinite;
+  }
+  .step-item.done .step-node {
+    border-color: var(--green);
+    background: var(--green);
+    color: #ffffff;
+  }
+  .step-item.skipped .step-node {
+    border-color: var(--border-strong);
+    background: #f4f4f5;
+    color: var(--muted);
+  }
+  .step-item.error .step-node {
+    border-color: var(--red);
+    background: var(--red);
+    color: #ffffff;
+  }
+  @keyframes stepPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.28); }
+    50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.08); }
+  }
+  .step-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    margin-top: 6px;
+    white-space: nowrap;
+  }
+  .step-msg {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .step-item.error .step-msg { color: var(--red); }
+
+  @media (max-width: 720px) {
+    .publish-hd {
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .publish-hd-right {
+      width: 100%;
+    }
+    .publish-hd-right button {
+      flex: 1;
+    }
+    .stepper-container {
+      display: flex;
+      justify-content: center;
+      padding: 4px 4px 2px;
+    }
+    .stepper-track {
+      display: none;
+    }
+    .stepper-nodes {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      width: fit-content;
+      max-width: min(100%, 360px);
+      margin: 0 auto;
+    }
+    .step-item {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr);
+      column-gap: 12px;
+      row-gap: 2px;
+      align-items: start;
+      text-align: left;
+      position: relative;
+      padding-bottom: 14px;
+    }
+    .step-item:last-child {
+      padding-bottom: 0;
+    }
+    .step-item:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 12px;
+      bottom: -12px;
+      width: 2px;
+      background: var(--border);
+      z-index: 1;
+      transition: background-color 0.2s ease;
+    }
+    .step-item.done:not(:last-child)::before {
+      background: var(--green);
+    }
+    .step-item.running:not(:last-child)::before {
+      background: linear-gradient(to bottom, var(--rose), var(--border));
+    }
+    .step-item.error:not(:last-child)::before {
+      background: var(--red);
+    }
+    .step-node {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      width: 24px;
+      height: 24px;
+      margin: 0;
+      position: relative;
+      z-index: 2;
+    }
+    .step-name {
+      grid-column: 2;
+      grid-row: 1;
+      margin-top: 0;
+      font-size: 12.5px;
+      line-height: 1.35;
+      white-space: normal;
+    }
+    .step-msg {
+      grid-column: 2;
+      grid-row: 2;
+      margin-top: 0;
+      font-size: 11.5px;
+      line-height: 1.35;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      word-break: break-word;
+    }
+  }
+
+  /* Verification Panel (Default-Collapsed Passed Items) */
+  .verify-panel {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: none;
+  }
+  .verify-panel.show { display: block; }
+  .verify-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .verify-summary-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     font-size: 12.5px;
-    margin-top: 10px;
+    font-variant-numeric: tabular-nums;
   }
-  .verify-table th, .verify-table td {
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--border);
-    text-align: left;
+  .bv-link {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-strong);
   }
-  .verify-table th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+  .bv-link:hover { color: var(--rose); border-bottom-color: var(--rose); }
+  .count-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .count-chip.green { color: var(--green); }
+  .count-chip.amber { color: var(--amber); }
+  .count-chip.red { color: var(--red); }
+
+  .verify-attention-list {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .verify-attention-list.show { display: flex; }
+  .attn-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-ctrl);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    background: var(--surface);
+    font-size: 12px;
+    min-width: 0;
+  }
+  .attn-row.fail { border-left-color: var(--red); background: var(--red-soft); border-color: #fecaca; }
+  .attn-row.warn, .attn-row.pending { border-left-color: var(--amber); background: var(--amber-soft); border-color: #fde68a; }
+  .attn-status {
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .attn-row.fail .attn-status { background: #fee2e2; color: var(--red); }
+  .attn-row.warn .attn-status, .attn-row.pending .attn-status { background: #fef3c7; color: #b45309; }
+  .attn-label { font-weight: 600; color: var(--text); white-space: nowrap; flex-shrink: 0; }
+  .attn-diff {
+    color: #3f3f46;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .verify-passed-grid {
+    display: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .verify-passed-grid.open { display: grid; }
+  @media (max-width: 960px) {
+    .verify-passed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .verify-passed-grid { grid-template-columns: 1fr; }
+  }
+  .passed-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: var(--radius-ctrl);
+    border: 1px solid var(--border);
+    background: #fafafa;
+    font-size: 12px;
+    min-width: 0;
+  }
+  .passed-check { color: var(--green); font-weight: 700; flex-shrink: 0; }
+  .passed-label { color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+  .passed-val {
+    color: var(--text);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .verify-url {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  .verify-url:hover { text-decoration: underline; }
 
   /* Modal */
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(9, 9, 11, 0.5);
     display: none;
     align-items: center;
     justify-content: center;
@@ -566,31 +986,31 @@
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    background: #fff;
-    border-radius: 14px;
-    max-width: 480px;
+    background: #ffffff;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    max-width: 460px;
     width: 100%;
-    padding: 22px 24px;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    padding: 18px 20px;
   }
-  .modal h3 { margin: 0 0 10px; font-size: 17px; color: var(--red); }
-  .modal p { margin: 0 0 12px; font-size: 13.5px; color: #374151; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .modal h3 { margin: 0 0 8px; font-size: 15px; color: var(--red); }
+  .modal p { margin: 0 0 10px; font-size: 13px; color: #3f3f46; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <div class="brand-logo">B</div>
-      <div>
+      <div class="brand-text">
         <h1>Bilibili Auto Publisher · 审阅与发布工作台</h1>
         <div class="sub" id="packDirLabel">加载中...</div>
       </div>
     </div>
-    <div class="status-pills">
-      <span class="pill" id="onlineBadge">预检状态...</span>
-      <span class="pill blue" id="guideCardBadge">互动引导卡...</span>
-      <span class="pill" id="draftStatusBadge">草稿就绪</span>
+    <div class="status-bar">
+      <span class="status-item" id="onlineBadge"><span class="status-dot"></span><span class="status-text">预检状态...</span></span>
+      <span class="status-item blue" id="guideCardBadge"><span class="status-dot"></span><span class="status-text">互动引导卡...</span></span>
+      <span class="status-item" id="draftStatusBadge"><span class="status-dot"></span><span class="status-text">草稿就绪</span></span>
     </div>
   </header>
 
@@ -603,15 +1023,16 @@
         <strong>检测到已存在发布回执：</strong>
         <span id="receiptInfoText"></span>
       </div>
-      <label class="switch-label" style="color:#991b1b;font-weight:700;">
+      <label class="switch-label" style="color:#991b1b;font-weight:600;">
         <input type="checkbox" id="forceRepublishCheck" />
         强制重新投稿（忽略防重回执）
       </label>
     </div>
 
-    <div class="grid">
-      <!-- LEFT COLUMN: 1 (Media) -> 3 (Tags) -> 5 (SSE Progress & Verification) -->
+    <!-- Top Dual-Column Workspace: Left (1, 3) | Right (2, 4) -->
+    <div class="grid" id="workspaceGrid">
       <div class="col" id="leftCol">
+        <!-- Card 1: Media Review Deck -->
         <section class="card" id="cardMedia">
           <div class="card-hd">
             <h2 class="card-title">1. 媒体与双封面审阅台</h2>
@@ -624,8 +1045,8 @@
           <div class="video-wrap">
             <video id="videoPlayer" controls preload="metadata" src="/api/media/video"></video>
           </div>
-          <div class="cover-meta" style="margin-top:0;margin-bottom:14px;">
-            <span class="card-sub" id="videoFileInfo">视频加载中...</span>
+          <div class="video-meta-bar">
+            <span id="videoFileInfo">视频加载中...</span>
           </div>
 
           <div class="covers-grid">
@@ -639,12 +1060,8 @@
                 </div>
               </div>
               <div class="cover-meta">
-                <div class="cover-badges">
-                  <span class="mini-badge">16:9</span>
-                  <span class="mini-badge" id="cover16x9Res">-</span>
-                  <span class="mini-badge" id="cover16x9Size">-</span>
-                </div>
-                <button type="button" class="btn-sm" id="pickCover16x9Btn">重选本地封面</button>
+                <span class="cover-meta-info">16:9 · <span id="cover16x9Res">-</span> · <span id="cover16x9Size">-</span></span>
+                <button type="button" class="btn-sm" id="pickCover16x9Btn">重选封面</button>
                 <input type="file" id="cover16x9Input" accept="image/jpeg,image/png,image/webp" hidden />
               </div>
             </div>
@@ -659,106 +1076,56 @@
                 </div>
               </div>
               <div class="cover-meta">
-                <div class="cover-badges">
-                  <span class="mini-badge">4:3</span>
-                  <span class="mini-badge" id="cover4x3Res">-</span>
-                  <span class="mini-badge" id="cover4x3Size">-</span>
-                </div>
-                <button type="button" class="btn-sm" id="pickCover4x3Btn">重选本地封面</button>
+                <span class="cover-meta-info">4:3 · <span id="cover4x3Res">-</span> · <span id="cover4x3Size">-</span></span>
+                <button type="button" class="btn-sm" id="pickCover4x3Btn">重选封面</button>
                 <input type="file" id="cover4x3Input" accept="image/jpeg,image/png,image/webp" hidden />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 1+9 Tag Matrix & Live Topic Search -->
+        <!-- Card 3: 1+9 Tag Matrix & Live Topic Search -->
         <section class="card" id="cardTags">
           <div class="card-hd">
             <h2 class="card-title">3. 1+9 标签矩阵与实时话题搜索</h2>
-            <span class="pill blue" id="tagCountBadge">0 / 10 标签</span>
+            <span class="badge blue" id="tagCountBadge">0 / 10 标签</span>
           </div>
 
           <div class="field">
             <label class="field-label">
-              <span>1 号位：B站官方活动 / 话题标签（自动联动 topic_id + mission_id）</span>
-              <span class="card-sub" id="selectedTopicMeta">未绑定</span>
+              <span>1 号位：B站官方活动 / 话题标签（联动 topic_id + mission_id）</span>
+              <span class="card-sub" id="selectedTopicMeta" style="white-space:nowrap;">未绑定</span>
             </label>
             <select id="topicSelect"></select>
           </div>
 
           <div class="topic-search-row">
             <input type="text" id="topicSearchInput" placeholder="输入关键词实时搜索 B 站活动/话题（如：AI、科技、Agent）" />
-            <button type="button" class="btn-blue" id="topicSearchBtn" style="white-space:nowrap;">实时搜话题</button>
+            <button type="button" class="btn-dark" id="topicSearchBtn">实时搜话题</button>
           </div>
           <div class="search-results" id="topicSearchResults"></div>
 
-          <div class="field" style="margin-top:14px;">
+          <div class="field tags-custom-field">
             <label class="field-label">
               <span>2~10 号位：去重自定义标签（最多 9 个，单标签 ≤20 字）</span>
             </label>
             <div class="topic-search-row" style="margin-top:0;">
               <input type="text" id="newTagInput" maxlength="20" placeholder="输入新标签后按回车添加" />
-              <button type="button" id="addTagBtn" style="white-space:nowrap;">添加标签</button>
+              <button type="button" id="addTagBtn">添加标签</button>
             </div>
             <div class="tag-chips" id="tagChipsContainer"></div>
           </div>
         </section>
-
-        <!-- 4-Step SSE Progress & Verification Dashboard -->
-        <section class="card" id="publishDashboard">
-          <div class="card-hd">
-            <h2 class="card-title">5. 4 步流式发布与回读核验看板</h2>
-            <span class="pill" id="jobStatusPill">待发布</span>
-          </div>
-
-          <div class="steps">
-            <div class="step-item" id="stepCard1">
-              <div class="step-num">STEP 1</div>
-              <div class="step-name">上传 4:3 封面</div>
-              <div class="step-msg" id="stepMsg1">等待开始</div>
-            </div>
-            <div class="step-item" id="stepCard2">
-              <div class="step-num">STEP 2</div>
-              <div class="step-name">视频与元数据投稿</div>
-              <div class="step-msg" id="stepMsg2">等待开始</div>
-            </div>
-            <div class="step-item" id="stepCard3">
-              <div class="step-num">STEP 3</div>
-              <div class="step-name">未公开直入合集</div>
-              <div class="step-msg" id="stepMsg3">等待开始</div>
-            </div>
-            <div class="step-item" id="stepCard4">
-              <div class="step-num">STEP 4</div>
-              <div class="step-name">回读核验与引导卡</div>
-              <div class="step-msg" id="stepMsg4">等待开始</div>
-            </div>
-          </div>
-
-          <div id="publishResultSummary" style="font-size:13px;margin-bottom:8px;"></div>
-
-          <table class="verify-table" id="verifyTable" style="display:none;">
-            <thead>
-              <tr>
-                <th>核验项</th>
-                <th>预期值</th>
-                <th>实际回读</th>
-                <th>状态</th>
-              </tr>
-            </thead>
-            <tbody id="verifyTableBody"></tbody>
-          </table>
-        </section>
       </div>
 
-      <!-- RIGHT COLUMN: 2 (Title) -> 4 (Config + Publish) -->
       <div class="col" id="rightCol">
-        <!-- Title Fusion Workbench -->
+        <!-- Card 2: Title Fusion Workbench -->
         <section class="card" id="cardTitle">
           <div class="card-hd">
             <h2 class="card-title">2. 标题融合优化工作台（35~55 字最优）</h2>
             <div style="display:flex;gap:6px;align-items:center;">
-              <span class="pill" id="titleStatusLamp">0 / 80 字</span>
-              <span class="pill red" id="stuffingWarnPill" style="display:none;">关键词堆砌警告</span>
+              <span class="badge" id="titleStatusLamp">0 / 80 字</span>
+              <span class="badge red" id="stuffingWarnPill" style="display:none;">关键词堆砌警告</span>
             </div>
           </div>
 
@@ -782,19 +1149,19 @@
           </div>
         </section>
 
-        <!-- Full Config + Schedule + Action Bar -->
+        <!-- Card 4: Full Config + Schedule -->
         <section class="card" id="cardConfig">
           <div class="card-hd">
             <h2 class="card-title">4. 「Vibe Coding干货」栏目参数与发布配置</h2>
-            <span class="pill" id="partitionBadge">人工智能 tid=231 / human_type2=1011</span>
+            <span class="badge" id="partitionBadge">人工智能 tid=231 / human_type2=1011</span>
           </div>
 
-          <div class="toggles-row" style="margin-bottom:14px;">
+          <div class="toggles-row">
             <label class="switch-label"><input type="checkbox" id="cfgNoReprint" checked />自制禁转</label>
             <label class="switch-label"><input type="checkbox" id="cfgAiDecl" checked />含 AI 生成声明</label>
             <label class="switch-label"><input type="checkbox" id="cfgDolby" checked />杜比音效</label>
             <label class="switch-label"><input type="checkbox" id="cfgHires" checked />Hi-Res 无损</label>
-            <label class="switch-label" style="color:#be123c;font-weight:700;">
+            <label class="switch-label" style="color:var(--rose);font-weight:600;">
               <input type="checkbox" id="cfgAdorder" checked />
               <span id="adorderLabel">视频带货 (adorder)</span>
             </label>
@@ -806,12 +1173,12 @@
               <select id="seasonSelect"></select>
             </div>
 
-            <div class="field full">
+            <div class="field full field-grow">
               <label class="field-label">
                 <span>视频简介</span>
                 <span class="card-sub" id="descCharCount">0 / 2000</span>
               </label>
-              <textarea id="descInput" rows="4" maxlength="2000"></textarea>
+              <textarea id="descInput" rows="3" maxlength="2000"></textarea>
             </div>
 
             <div class="field full">
@@ -836,22 +1203,67 @@
                 </div>
                 <div id="scheduleInputWrap" style="display:none;">
                   <input type="datetime-local" id="scheduleAtInput" />
-                  <div class="card-sub" id="scheduleCountdown" style="margin-top:5px;">请选择未来 5 分钟至 15 天内的时间</div>
+                  <div class="card-sub" id="scheduleCountdown" style="margin-top:4px;">请选择未来 5 分钟至 15 天内的时间</div>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div class="action-bar">
-            <span class="card-sub" id="publishGuardHint">确认信息无误后点击下方按钮开始投稿</span>
-            <div style="display:flex;gap:10px;">
-              <button type="button" id="saveDraftBtn">立即保存草稿</button>
-              <button type="button" class="btn-primary" id="publishBtn">确认并发布到 B 站</button>
             </div>
           </div>
         </section>
       </div>
     </div>
+
+    <!-- Bottom Full-Width Card 5: Publish Toolbar + Connected 4-Step Progress + Verification Board -->
+    <section class="card" id="publishDashboard" style="margin-top:12px;">
+      <div class="publish-hd">
+        <div class="publish-hd-left">
+          <h2 class="card-title">5. 4 步流式发布与回读核验看板</h2>
+          <span class="badge" id="jobStatusPill"><span class="status-dot"></span><span>待发布</span></span>
+          <span class="card-sub" id="publishGuardHint">确认信息无误后点击右侧按钮开始投稿</span>
+        </div>
+        <div class="publish-hd-right">
+          <button type="button" id="saveDraftBtn">保存草稿</button>
+          <button type="button" class="btn-primary" id="publishBtn">确认并发布到 B 站</button>
+        </div>
+      </div>
+
+      <div class="stepper-container" id="stepperContainer">
+        <div class="stepper-track" id="stepperTrack">
+          <div class="stepper-fill" id="stepperFillBar"></div>
+        </div>
+        <div class="stepper-nodes">
+          <div class="step-item" id="stepCard1" data-step="1">
+            <div class="step-node" id="stepNode1">1</div>
+            <div class="step-name">上传 4:3 封面</div>
+            <div class="step-msg" id="stepMsg1" title="等待开始">等待开始</div>
+          </div>
+          <div class="step-item" id="stepCard2" data-step="2">
+            <div class="step-node" id="stepNode2">2</div>
+            <div class="step-name">视频与元数据投稿</div>
+            <div class="step-msg" id="stepMsg2" title="等待开始">等待开始</div>
+          </div>
+          <div class="step-item" id="stepCard3" data-step="3">
+            <div class="step-node" id="stepNode3">3</div>
+            <div class="step-name">未公开直入合集</div>
+            <div class="step-msg" id="stepMsg3" title="等待开始">等待开始</div>
+          </div>
+          <div class="step-item" id="stepCard4" data-step="4">
+            <div class="step-node" id="stepNode4">4</div>
+            <div class="step-name">回读核验与引导卡</div>
+            <div class="step-msg" id="stepMsg4" title="等待开始">等待开始</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Readback Verification Board (Default-Collapsed Passed Items) -->
+      <div class="verify-panel" id="verifyPanel">
+        <div class="verify-summary-bar" id="verifySummaryBar">
+          <div class="verify-summary-left" id="publishResultSummary"></div>
+          <button type="button" class="btn-sm" id="togglePassedChecksBtn" style="display:none;">展开通过项 (0) ▾</button>
+        </div>
+        <div class="verify-attention-list" id="verifyAttentionList"></div>
+        <div class="verify-passed-grid" id="verifyPassedGrid"></div>
+      </div>
+    </section>
   </main>
 
   <!-- Mandatory Adorder + Schedule Double-Confirmation Modal -->
@@ -860,7 +1272,7 @@
       <h3>视频带货 + 定时发布 · 定时锁死二次确认</h3>
       <p>你同时开启了 <strong>视频带货 (adorder)</strong> 与 <strong>定时发布</strong>。</p>
       <p>根据 B 站投稿机制，带货商品绑定后在定时发布期间可能锁定定时修改或商品配置，提交后如需变更通常需要撤回重投。</p>
-      <p style="font-weight:700;color:#18191c;" id="modalScheduleSummary"></p>
+      <p style="font-weight:600;color:var(--text);" id="modalScheduleSummary"></p>
       <div class="modal-actions">
         <button type="button" id="modalCancelBtn">取消，返回修改</button>
         <button type="button" class="btn-primary" id="modalConfirmBtn">我已知晓定时锁死风险，确认发布</button>
@@ -875,6 +1287,11 @@
   let titleAnalyzeTimer = null;
   let activeEventSource = null;
   let publishing = false;
+  let passedExpanded = false;
+  let stepStates = { 1: "idle", 2: "idle", 3: "idle", 4: "idle" };
+  let lastReceiptBvid = null;
+  let lastChecks = [];
+  let lastErrorText = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -886,11 +1303,36 @@
   }
 
   function escapeHtml(s) {
-    return String(s || "")
+    return String(s ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function formatVerifyValue(val) {
+    const raw = String(val ?? "-");
+    if (/^https?:\/\//i.test(raw)) {
+      const tail = raw.length > 12 ? raw.slice(-12) : raw;
+      const prefix = /bfs\/|hdslb\.com/i.test(raw) ? "bfs/…" : (raw.replace(/^https?:\/\//i, "").split("/")[0] + "/…");
+      return `<a class="verify-url" href="${escapeHtml(raw)}" target="_blank" rel="noopener" title="${escapeHtml(raw)}">${escapeHtml(prefix + tail)} ↗</a>`;
+    }
+    return escapeHtml(raw);
+  }
+
+  function setStatusItem(id, text, cls) {
+    const el = $(id);
+    if (!el) return;
+    el.className = "status-item" + (cls ? " " + cls : "");
+    const txt = el.querySelector(".status-text");
+    if (txt) txt.textContent = text;
+    else el.textContent = text;
+  }
+
+  function setJobPill(text, cls) {
+    const el = $("jobStatusPill");
+    el.className = "badge" + (cls ? " " + cls : "");
+    el.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(text)}</span>`;
   }
 
   async function apiJson(url, opts) {
@@ -900,9 +1342,7 @@
   }
 
   function setDraftBadge(text, cls) {
-    const el = $("draftStatusBadge");
-    el.textContent = text;
-    el.className = "pill" + (cls ? " " + cls : "");
+    setStatusItem("draftStatusBadge", text, cls);
   }
 
   function scheduleAutoSave() {
@@ -953,9 +1393,8 @@
       body: JSON.stringify(payload),
     });
     if (ok) {
-      const now = new Date();
-      const hhmmss = now.toTimeString().slice(0, 8);
-      setDraftBadge((manual ? "已手动保存 " : "草稿已自动保存 ") + hhmmss, "green");
+      const hhmmss = new Date().toTimeString().slice(0, 8);
+      setDraftBadge((manual ? "已手动保存 " : "草稿已保存 ") + hhmmss, "green");
     } else {
       setDraftBadge("草稿保存失败", "red");
     }
@@ -966,11 +1405,11 @@
     const lamp = $("titleStatusLamp");
     lamp.textContent = `${len} / 80 字`;
     if (len === 0 || len > 80) {
-      lamp.className = "pill red";
+      lamp.className = "badge red";
     } else if (analysis.status === "optimal") {
-      lamp.className = "pill green";
+      lamp.className = "badge green";
     } else {
-      lamp.className = "pill amber";
+      lamp.className = "badge amber";
     }
 
     const stuffPill = $("stuffingWarnPill");
@@ -981,13 +1420,13 @@
       stuffPill.style.display = "none";
     }
 
-    $("hookSplitInfo").textContent = `首屏分界：第 ${analysis.hook_boundary_idx || 0} 字（推荐 18~22 字）`;
+    $("hookSplitInfo").textContent = `分界位：第 ${analysis.hook_boundary_idx || 0} 字（推荐 18~22 字）`;
     const hook = escapeHtml(analysis.hook_preview || "");
     const tail = escapeHtml(analysis.tail_preview || "");
     $("segmentedTitlePreview").innerHTML = len === 0
       ? '<span style="color:var(--muted)">请输入标题...</span>'
       : `<span class="seg-hook" title="首屏钩子 (1~20字)">${hook}</span>` +
-        (tail ? `<span class="seg-divider">| 18~22字分界 |</span><span class="seg-tail" title="检索长尾">${tail}</span>` : "");
+        (tail ? `<span class="seg-divider">┆ 18~22字分界</span><span class="seg-tail" title="检索长尾">${tail}</span>` : "");
 
     updatePublishButtonState();
   }
@@ -1023,6 +1462,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cand-btn" + (current === t.trim() ? " active" : "");
+        btn.title = t;
         btn.innerHTML = `<span class="cand-tag">${labels[i] || ("备选 " + (i + 1))}</span>` +
           `<span class="cand-text">${escapeHtml(t)}</span>` +
           `<span class="cand-len">${t.length}字</span>`;
@@ -1073,7 +1513,7 @@
       const m = t.mission_id ? `mission_id=${t.mission_id}` : "普通话题";
       $("selectedTopicMeta").textContent = `topic_id=${t.topic_id || 0} · ${m}`;
     } else {
-      $("selectedTopicMeta").textContent = "未绑定活动话题";
+      $("selectedTopicMeta").textContent = "未绑定";
     }
   }
 
@@ -1237,13 +1677,13 @@
     btn.disabled = publishing || blockedByReceipt || blockedByTitle || blockedBySched;
 
     if (blockedByReceipt) {
-      $("publishGuardHint").textContent = "当前素材包已有投稿回执，需勾选顶部「强制重新投稿」后方可再次发布";
+      $("publishGuardHint").textContent = "已有投稿回执，需勾选顶部「强制重新投稿」解锁";
     } else if (blockedByTitle) {
       $("publishGuardHint").textContent = "标题字数需在 1~80 字之间（推荐 35~55 字）";
     } else if (blockedBySched) {
       $("publishGuardHint").textContent = "请修正定时发布时间（≥5 分钟且 ≤15 天）";
     } else {
-      $("publishGuardHint").textContent = "所有本地校验已通过，点击按钮后将实时推送 4 步发布与核验进度";
+      $("publishGuardHint").textContent = "本地校验通过，可开始 4 步流式投稿";
     }
   }
 
@@ -1251,7 +1691,7 @@
     const banner = $("duplicateReceiptBanner");
     if (state.receipt && state.receipt.bvid) {
       banner.classList.add("show");
-      $("receiptInfoText").textContent = `BV号 ${state.receipt.bvid}（已投递于 ${state.receipt.published_at || state.receipt.timestamp || "历史记录"}），为防重复误投已默认锁定发布按钮。`;
+      $("receiptInfoText").textContent = `BV号 ${state.receipt.bvid}（${state.receipt.published_at || state.receipt.timestamp || "历史记录"}），为防重复误投已默认锁定发布按钮。`;
     } else {
       banner.classList.remove("show");
     }
@@ -1275,7 +1715,7 @@
         return;
       }
       const info = data.cover_info || {};
-      const resStr = info.width && info.height ? `${info.width}×${info.height}` : "未知分辨率";
+      const resStr = info.width && info.height ? `${info.width}×${info.height}` : "未知";
       if (slot === "16x9") {
         $("cover16x9Img").src = data.media_url;
         $("cover16x9Res").textContent = resStr;
@@ -1290,68 +1730,177 @@
     reader.readAsDataURL(file);
   }
 
-  function resetDashboard() {
-    for (let i = 1; i <= 4; i++) {
-      $("stepCard" + i).className = "step-item";
-      $("stepMsg" + i).textContent = "等待执行";
-    }
-    $("verifyTable").style.display = "none";
-    $("verifyTableBody").innerHTML = "";
-    $("publishResultSummary").innerHTML = "";
-    $("jobStatusPill").textContent = "发布中...";
-    $("jobStatusPill").className = "pill blue";
+  /* Connected Stepper Helpers */
+  function setStepVisual(stepNum, status, message) {
+    if (stepNum < 1 || stepNum > 4) return;
+    stepStates[stepNum] = status;
+    const card = $("stepCard" + stepNum);
+    const node = $("stepNode" + stepNum);
+    const msg = $("stepMsg" + stepNum);
+    card.className = "step-item" + (status && status !== "idle" ? " " + status : "");
+    if (status === "done") node.textContent = "✓";
+    else if (status === "error") node.textContent = "✕";
+    else if (status === "skipped") node.textContent = "–";
+    else node.textContent = String(stepNum);
+    const text = message || (status === "done" ? "已完成" : status === "skipped" ? "已跳过" : "等待开始");
+    msg.textContent = text;
+    msg.title = text;
+    updateStepperProgressBar();
   }
 
-  function renderVerificationChecks(checks) {
-    if (!Array.isArray(checks) || checks.length === 0) return;
-    $("verifyTable").style.display = "table";
-    const tbody = $("verifyTableBody");
-    tbody.innerHTML = "";
-    const statusMap = {
-      pass: { cls: "green", label: "通过" },
-      pending: { cls: "amber", label: "待生效" },
-      warn: { cls: "amber", label: "注意" },
-      fail: { cls: "red", label: "失败" },
-    };
-    checks.forEach((c) => {
-      const st = statusMap[c.status] || { cls: "", label: c.status };
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<td><strong>${escapeHtml(c.label || c.key)}</strong></td>` +
-        `<td>${escapeHtml(c.expected ?? "-")}</td>` +
-        `<td>${escapeHtml(c.actual ?? "-")}</td>` +
-        `<td><span class="pill ${st.cls}">${st.label}</span></td>`;
-      tbody.appendChild(tr);
+  function updateStepperProgressBar() {
+    const fill = $("stepperFillBar");
+    let furthest = 0;
+    let hasError = false;
+    let allFinished = true;
+    for (let i = 1; i <= 4; i++) {
+      const st = stepStates[i];
+      if (st === "error") hasError = true;
+      if (st === "done" || st === "skipped" || st === "running" || st === "error") {
+        furthest = i;
+      }
+      if (st !== "done" && st !== "skipped") {
+        allFinished = false;
+      }
+    }
+    const pctMap = { 0: "0%", 1: "0%", 2: "33.33%", 3: "66.67%", 4: "100%" };
+    // When step 1 is done and step 2 hasn't started yet, advance to 33.33% etc.
+    let progressIdx = furthest;
+    if (furthest >= 1 && furthest < 4 && (stepStates[furthest] === "done" || stepStates[furthest] === "skipped") && stepStates[furthest + 1] === "idle") {
+      progressIdx = furthest + 1;
+    }
+    fill.style.width = pctMap[progressIdx] || "0%";
+    fill.className = "stepper-fill" + (hasError ? " error" : allFinished ? " complete" : "");
+  }
+
+  function resetDashboard() {
+    stepStates = { 1: "idle", 2: "idle", 3: "idle", 4: "idle" };
+    passedExpanded = false;
+    lastReceiptBvid = null;
+    lastChecks = [];
+    lastErrorText = "";
+    for (let i = 1; i <= 4; i++) {
+      setStepVisual(i, "idle", "等待执行");
+    }
+    $("verifyPanel").classList.remove("show");
+    $("verifyAttentionList").innerHTML = "";
+    $("verifyAttentionList").classList.remove("show");
+    $("verifyPassedGrid").innerHTML = "";
+    $("verifyPassedGrid").classList.remove("open");
+    $("togglePassedChecksBtn").style.display = "none";
+    $("publishResultSummary").innerHTML = "";
+    setJobPill("发布中...", "rose");
+  }
+
+  function renderVerifyBoard(bvid, checks, errorText) {
+    lastReceiptBvid = bvid || lastReceiptBvid;
+    if (Array.isArray(checks)) lastChecks = checks;
+    if (typeof errorText === "string") lastErrorText = errorText;
+
+    const panel = $("verifyPanel");
+    if (!lastReceiptBvid && lastChecks.length === 0 && !lastErrorText) {
+      panel.classList.remove("show");
+      return;
+    }
+    panel.classList.add("show");
+
+    const passed = lastChecks.filter((c) => c.status === "pass");
+    const attention = lastChecks.filter((c) => c.status !== "pass");
+    const warnPendingCount = attention.filter((c) => c.status === "warn" || c.status === "pending").length;
+    const failCount = attention.filter((c) => c.status === "fail").length;
+
+    // Summary bar left
+    const parts = [];
+    if (lastReceiptBvid) {
+      const url = `https://www.bilibili.com/video/${encodeURIComponent(lastReceiptBvid)}`;
+      parts.push(`<a class="bv-link" href="${url}" target="_blank" rel="noopener">${escapeHtml(lastReceiptBvid)} ↗</a>`);
+    }
+    if (lastErrorText) {
+      parts.push(`<span class="count-chip red">● ${escapeHtml(lastErrorText)}</span>`);
+    }
+    if (lastChecks.length > 0) {
+      parts.push(`<span class="count-chip green">● ${passed.length} 项通过</span>`);
+      if (warnPendingCount > 0) {
+        parts.push(`<span class="count-chip amber">● ${warnPendingCount} 项待生效/注意</span>`);
+      }
+      if (failCount > 0) {
+        parts.push(`<span class="count-chip red">● ${failCount} 项异常</span>`);
+      }
+      if (warnPendingCount === 0 && failCount === 0) {
+        parts.push(`<span class="card-sub">— 全部核验项均已通过</span>`);
+      }
+    }
+    $("publishResultSummary").innerHTML = parts.join("");
+
+    // Toggle button for passed items (default collapsed)
+    const toggleBtn = $("togglePassedChecksBtn");
+    if (passed.length > 0) {
+      toggleBtn.style.display = "inline-block";
+      toggleBtn.textContent = passedExpanded
+        ? `收起通过项 (${passed.length}) ▴`
+        : `展开通过项 (${passed.length}) ▾`;
+    } else {
+      toggleBtn.style.display = "none";
+    }
+
+    // Attention list (expanded by default, hidden when empty)
+    const attnEl = $("verifyAttentionList");
+    attnEl.innerHTML = "";
+    if (attention.length > 0) {
+      attnEl.classList.add("show");
+      const labelMap = { fail: "失败", warn: "注意", pending: "待生效" };
+      attention.forEach((c) => {
+        const st = c.status || "warn";
+        const row = document.createElement("div");
+        row.className = `attn-row ${st}`;
+        const expText = String(c.expected ?? "-");
+        const actText = String(c.actual ?? "-");
+        row.innerHTML = `<span class="attn-status">${escapeHtml(labelMap[st] || st)}</span>` +
+          `<span class="attn-label">${escapeHtml(c.label || c.key)}</span>` +
+          `<span class="attn-diff" title="预期: ${escapeHtml(expText)} → 实际: ${escapeHtml(actText)}">预期: ${formatVerifyValue(expText)} → 实际: ${formatVerifyValue(actText)}</span>`;
+        attnEl.appendChild(row);
+      });
+    } else {
+      attnEl.classList.remove("show");
+    }
+
+    // Passed 3-column grid (collapsed by default)
+    const gridEl = $("verifyPassedGrid");
+    gridEl.innerHTML = "";
+    gridEl.classList.toggle("open", passedExpanded && passed.length > 0);
+    passed.forEach((c) => {
+      const actRaw = String(c.actual ?? "-");
+      const cell = document.createElement("div");
+      cell.className = "passed-cell";
+      cell.innerHTML = `<span class="passed-check">✓</span>` +
+        `<span class="passed-label">${escapeHtml(c.label || c.key)}</span>` +
+        `<span class="passed-val" title="${escapeHtml(actRaw)}">${formatVerifyValue(actRaw)}</span>`;
+      gridEl.appendChild(cell);
     });
   }
 
   function handleSseEvent(ev) {
     if (ev.event === "step" && ev.step >= 1 && ev.step <= 4) {
-      const card = $("stepCard" + ev.step);
-      const msg = $("stepMsg" + ev.step);
-      card.className = "step-item " + (ev.status || "running");
-      msg.textContent = ev.message || ev.status || "";
+      setStepVisual(ev.step, ev.status || "running", ev.message || ev.status || "");
       if (ev.data && Array.isArray(ev.data.checks)) {
-        renderVerificationChecks(ev.data.checks);
+        renderVerifyBoard(ev.data.bvid || lastReceiptBvid, ev.data.checks, "");
       }
     } else if (ev.event === "complete") {
       publishing = false;
-      $("jobStatusPill").textContent = "发布与核验完成";
-      $("jobStatusPill").className = "pill green";
+      setJobPill("发布与核验完成", "green");
       const receipt = ev.receipt || {};
       state.receipt = receipt;
       renderReceiptBanner();
-      if (receipt.bvid) {
-        $("publishResultSummary").innerHTML = `<strong>投稿成功！</strong> BV 号：<a href="https://www.bilibili.com/video/${encodeURIComponent(receipt.bvid)}" target="_blank" rel="noopener">${escapeHtml(receipt.bvid)}</a>`;
-      }
-      if (receipt.verification && Array.isArray(receipt.verification.checks)) {
-        renderVerificationChecks(receipt.verification.checks);
-      }
+      const checks = (receipt.verification && Array.isArray(receipt.verification.checks))
+        ? receipt.verification.checks
+        : lastChecks;
+      renderVerifyBoard(receipt.bvid || lastReceiptBvid, checks, "");
       updatePublishButtonState();
     } else if (ev.event === "error") {
       publishing = false;
-      $("jobStatusPill").textContent = "发布失败";
-      $("jobStatusPill").className = "pill red";
-      $("publishResultSummary").innerHTML = `<span style="color:var(--red);font-weight:700;">错误：${escapeHtml(ev.error || ev.message || "未知错误")}</span>`;
+      setJobPill("发布失败", "red");
+      const errMsg = ev.error || ev.message || "未知错误";
+      renderVerifyBoard(lastReceiptBvid, lastChecks, errMsg);
       updatePublishButtonState();
     }
   }
@@ -1376,9 +1925,8 @@
     if (!ok || !data.ok) {
       publishing = false;
       updatePublishButtonState();
-      $("jobStatusPill").textContent = "校验拦截";
-      $("jobStatusPill").className = "pill red";
-      $("publishResultSummary").innerHTML = `<span style="color:var(--red);font-weight:700;">${escapeHtml(data.error || ("HTTP " + status))}</span>`;
+      setJobPill("校验拦截", "red");
+      renderVerifyBoard(null, [], data.error || ("HTTP " + status));
       return;
     }
 
@@ -1419,6 +1967,40 @@
     startPublish(false);
   }
 
+  function hydrateReceiptDashboard() {
+    if (!state || !state.receipt || !state.receipt.bvid) return;
+    const receipt = state.receipt;
+    setJobPill("已发布回执", "green");
+
+    const stepsData = receipt.steps;
+    const stepByNum = {};
+    if (Array.isArray(stepsData)) {
+      stepsData.forEach((s, idx) => {
+        if (s && typeof s === "object") {
+          const num = Number(s.step || (idx + 1));
+          stepByNum[num] = s;
+        }
+      });
+    } else if (stepsData && typeof stepsData === "object") {
+      const keyOrder = ["upload_cover_43", "submit_archive", "add_season", "verify_readback"];
+      keyOrder.forEach((k, idx) => {
+        if (stepsData[k]) stepByNum[idx + 1] = stepsData[k];
+      });
+    }
+    for (let i = 1; i <= 4; i++) {
+      const info = stepByNum[i];
+      const st = (info && info.status) ? info.status : "done";
+      const msg = (info && info.message) ? info.message : "已完成";
+      setStepVisual(i, st, msg);
+    }
+
+    const checks = (receipt.verification && Array.isArray(receipt.verification.checks))
+      ? receipt.verification.checks
+      : [];
+    passedExpanded = false;
+    renderVerifyBoard(receipt.bvid, checks, "");
+  }
+
   async function init() {
     const { ok, data } = await apiJson("/api/state");
     if (!ok) {
@@ -1427,19 +2009,20 @@
     }
     state = data;
     $("packDirLabel").textContent = state.pack_dir;
+    $("packDirLabel").title = state.pack_dir;
 
-    // Top status pills
     if (state.online) {
-      $("onlineBadge").textContent = "在线预检成功";
-      $("onlineBadge").className = "pill green";
+      setStatusItem("onlineBadge", "在线预检成功", "green");
     } else {
-      $("onlineBadge").textContent = "离线模式 / 预检降级";
-      $("onlineBadge").className = "pill amber";
+      setStatusItem("onlineBadge", "离线模式 / 预检降级", "amber");
     }
 
     const gc = state.guide_card || {};
-    $("guideCardBadge").textContent = gc.status_text || (gc.auto_create ? "互动引导卡 auto_create=true" : "互动引导卡未启用");
-    $("guideCardBadge").className = "pill " + (gc.verified_live ? "green" : "blue");
+    setStatusItem(
+      "guideCardBadge",
+      gc.status_text || (gc.auto_create ? "互动引导卡 auto_create=true" : "互动引导卡未启用"),
+      gc.verified_live ? "green" : "blue"
+    );
 
     if (state.preflight_errors && state.preflight_errors.length > 0) {
       $("preflightWarnBanner").classList.add("show");
@@ -1491,43 +2074,6 @@
     updatePublishButtonState();
   }
 
-  function hydrateReceiptDashboard() {
-    if (!state || !state.receipt || !state.receipt.bvid) return;
-    const receipt = state.receipt;
-    $("jobStatusPill").textContent = "已发布回执";
-    $("jobStatusPill").className = "pill green";
-    const videoUrl = `https://www.bilibili.com/video/${encodeURIComponent(receipt.bvid)}`;
-    $("publishResultSummary").innerHTML = `<strong>已发布回执：</strong> BV 号：<a href="${videoUrl}" target="_blank" rel="noopener">${escapeHtml(receipt.bvid)}</a>` +
-      (receipt.published_at ? ` <span class="card-sub">（${escapeHtml(receipt.published_at)}）</span>` : "");
-
-    const stepsData = receipt.steps;
-    const stepByNum = {};
-    if (Array.isArray(stepsData)) {
-      stepsData.forEach((s, idx) => {
-        if (s && typeof s === "object") {
-          const num = Number(s.step || (idx + 1));
-          stepByNum[num] = s;
-        }
-      });
-    } else if (stepsData && typeof stepsData === "object") {
-      const keyOrder = ["upload_cover_43", "submit_archive", "add_season", "verify_readback"];
-      keyOrder.forEach((k, idx) => {
-        if (stepsData[k]) stepByNum[idx + 1] = stepsData[k];
-      });
-    }
-    for (let i = 1; i <= 4; i++) {
-      const info = stepByNum[i];
-      const st = (info && info.status) ? info.status : "done";
-      const msg = (info && info.message) ? info.message : "已完成";
-      $("stepCard" + i).className = "step-item " + st;
-      $("stepMsg" + i).textContent = msg;
-    }
-
-    if (receipt.verification && Array.isArray(receipt.verification.checks)) {
-      renderVerificationChecks(receipt.verification.checks);
-    }
-  }
-
   // Event bindings
   $("safeZoneToggle").addEventListener("change", (e) => {
     document.querySelectorAll("[data-safezone]").forEach((el) => {
@@ -1564,7 +2110,7 @@
       btn.type = "button";
       const isAct = Boolean(t.mission_id && Number(t.mission_id) > 0);
       btn.className = "topic-chip" + (isAct ? " activity" : "");
-      btn.textContent = (isAct ? "🏆 " : "# ") + t.name + (isAct ? ` (mission=${t.mission_id})` : "");
+      btn.textContent = (isAct ? "有奖 · " : "# ") + t.name + (isAct ? ` (mission=${t.mission_id})` : "");
       btn.addEventListener("click", () => {
         state.selected_topic = t;
         renderTopicsDropdown();
@@ -1613,6 +2159,11 @@
   $("forceRepublishCheck").addEventListener("change", updatePublishButtonState);
   $("saveDraftBtn").addEventListener("click", () => saveDraft(true));
   $("publishBtn").addEventListener("click", onPublishClick);
+
+  $("togglePassedChecksBtn").addEventListener("click", () => {
+    passedExpanded = !passedExpanded;
+    renderVerifyBoard(lastReceiptBvid, lastChecks, lastErrorText);
+  });
 
   $("modalCancelBtn").addEventListener("click", () => $("adorderLockModal").classList.remove("open"));
   $("modalConfirmBtn").addEventListener("click", () => {
