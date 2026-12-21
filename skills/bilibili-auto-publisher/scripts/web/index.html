@@ -119,14 +119,20 @@
 
   .grid {
     display: grid;
-    grid-template-columns: minmax(380px, 1.05fr) minmax(440px, 1.25fr);
+    grid-template-columns: minmax(400px, 1fr) minmax(420px, 1.08fr);
     gap: 20px;
     align-items: start;
   }
+  .col { display: flex; flex-direction: column; gap: 18px; }
   @media (max-width: 1024px) {
     .grid { grid-template-columns: 1fr; }
+    .col { display: contents; }
+    #cardMedia { order: 1; }
+    #cardTitle { order: 2; }
+    #cardTags { order: 3; }
+    #cardConfig { order: 4; }
+    #publishDashboard { order: 5; }
   }
-  .col { display: flex; flex-direction: column; gap: 18px; }
 
   .card {
     background: var(--card);
@@ -604,9 +610,9 @@
     </div>
 
     <div class="grid">
-      <!-- LEFT COLUMN: Media Deck + SSE Progress -->
-      <div class="col">
-        <section class="card">
+      <!-- LEFT COLUMN: 1 (Media) -> 3 (Tags) -> 5 (SSE Progress & Verification) -->
+      <div class="col" id="leftCol">
+        <section class="card" id="cardMedia">
           <div class="card-hd">
             <h2 class="card-title">1. 媒体与双封面审阅台</h2>
             <label class="switch-label">
@@ -665,6 +671,39 @@
           </div>
         </section>
 
+        <!-- 1+9 Tag Matrix & Live Topic Search -->
+        <section class="card" id="cardTags">
+          <div class="card-hd">
+            <h2 class="card-title">3. 1+9 标签矩阵与实时话题搜索</h2>
+            <span class="pill blue" id="tagCountBadge">0 / 10 标签</span>
+          </div>
+
+          <div class="field">
+            <label class="field-label">
+              <span>1 号位：B站官方活动 / 话题标签（自动联动 topic_id + mission_id）</span>
+              <span class="card-sub" id="selectedTopicMeta">未绑定</span>
+            </label>
+            <select id="topicSelect"></select>
+          </div>
+
+          <div class="topic-search-row">
+            <input type="text" id="topicSearchInput" placeholder="输入关键词实时搜索 B 站活动/话题（如：AI、科技、Agent）" />
+            <button type="button" class="btn-blue" id="topicSearchBtn" style="white-space:nowrap;">实时搜话题</button>
+          </div>
+          <div class="search-results" id="topicSearchResults"></div>
+
+          <div class="field" style="margin-top:14px;">
+            <label class="field-label">
+              <span>2~10 号位：去重自定义标签（最多 9 个，单标签 ≤20 字）</span>
+            </label>
+            <div class="topic-search-row" style="margin-top:0;">
+              <input type="text" id="newTagInput" maxlength="20" placeholder="输入新标签后按回车添加" />
+              <button type="button" id="addTagBtn" style="white-space:nowrap;">添加标签</button>
+            </div>
+            <div class="tag-chips" id="tagChipsContainer"></div>
+          </div>
+        </section>
+
         <!-- 4-Step SSE Progress & Verification Dashboard -->
         <section class="card" id="publishDashboard">
           <div class="card-hd">
@@ -711,10 +750,10 @@
         </section>
       </div>
 
-      <!-- RIGHT COLUMN: Title + Tags + Config + Publish -->
-      <div class="col">
+      <!-- RIGHT COLUMN: 2 (Title) -> 4 (Config + Publish) -->
+      <div class="col" id="rightCol">
         <!-- Title Fusion Workbench -->
-        <section class="card">
+        <section class="card" id="cardTitle">
           <div class="card-hd">
             <h2 class="card-title">2. 标题融合优化工作台（35~55 字最优）</h2>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -743,41 +782,8 @@
           </div>
         </section>
 
-        <!-- 1+9 Tag Matrix & Live Topic Search -->
-        <section class="card">
-          <div class="card-hd">
-            <h2 class="card-title">3. 1+9 标签矩阵与实时话题搜索</h2>
-            <span class="pill blue" id="tagCountBadge">0 / 10 标签</span>
-          </div>
-
-          <div class="field">
-            <label class="field-label">
-              <span>1 号位：B站官方活动 / 话题标签（自动联动 topic_id + mission_id）</span>
-              <span class="card-sub" id="selectedTopicMeta">未绑定</span>
-            </label>
-            <select id="topicSelect"></select>
-          </div>
-
-          <div class="topic-search-row">
-            <input type="text" id="topicSearchInput" placeholder="输入关键词实时搜索 B 站活动/话题（如：AI、科技、Agent）" />
-            <button type="button" class="btn-blue" id="topicSearchBtn" style="white-space:nowrap;">实时搜话题</button>
-          </div>
-          <div class="search-results" id="topicSearchResults"></div>
-
-          <div class="field" style="margin-top:14px;">
-            <label class="field-label">
-              <span>2~10 号位：去重自定义标签（最多 9 个，单标签 ≤20 字）</span>
-            </label>
-            <div class="topic-search-row" style="margin-top:0;">
-              <input type="text" id="newTagInput" maxlength="20" placeholder="输入新标签后按回车添加" />
-              <button type="button" id="addTagBtn" style="white-space:nowrap;">添加标签</button>
-            </div>
-            <div class="tag-chips" id="tagChipsContainer"></div>
-          </div>
-        </section>
-
         <!-- Full Config + Schedule + Action Bar -->
-        <section class="card">
+        <section class="card" id="cardConfig">
           <div class="card-hd">
             <h2 class="card-title">4. 「Vibe Coding干货」栏目参数与发布配置</h2>
             <span class="pill" id="partitionBadge">人工智能 tid=231 / human_type2=1011</span>
@@ -1481,7 +1487,45 @@
     }
     checkScheduleValidity();
     renderReceiptBanner();
+    hydrateReceiptDashboard();
     updatePublishButtonState();
+  }
+
+  function hydrateReceiptDashboard() {
+    if (!state || !state.receipt || !state.receipt.bvid) return;
+    const receipt = state.receipt;
+    $("jobStatusPill").textContent = "已发布回执";
+    $("jobStatusPill").className = "pill green";
+    const videoUrl = `https://www.bilibili.com/video/${encodeURIComponent(receipt.bvid)}`;
+    $("publishResultSummary").innerHTML = `<strong>已发布回执：</strong> BV 号：<a href="${videoUrl}" target="_blank" rel="noopener">${escapeHtml(receipt.bvid)}</a>` +
+      (receipt.published_at ? ` <span class="card-sub">（${escapeHtml(receipt.published_at)}）</span>` : "");
+
+    const stepsData = receipt.steps;
+    const stepByNum = {};
+    if (Array.isArray(stepsData)) {
+      stepsData.forEach((s, idx) => {
+        if (s && typeof s === "object") {
+          const num = Number(s.step || (idx + 1));
+          stepByNum[num] = s;
+        }
+      });
+    } else if (stepsData && typeof stepsData === "object") {
+      const keyOrder = ["upload_cover_43", "submit_archive", "add_season", "verify_readback"];
+      keyOrder.forEach((k, idx) => {
+        if (stepsData[k]) stepByNum[idx + 1] = stepsData[k];
+      });
+    }
+    for (let i = 1; i <= 4; i++) {
+      const info = stepByNum[i];
+      const st = (info && info.status) ? info.status : "done";
+      const msg = (info && info.message) ? info.message : "已完成";
+      $("stepCard" + i).className = "step-item " + st;
+      $("stepMsg" + i).textContent = msg;
+    }
+
+    if (receipt.verification && Array.isArray(receipt.verification.checks)) {
+      renderVerificationChecks(receipt.verification.checks);
+    }
   }
 
   // Event bindings

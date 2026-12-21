@@ -906,6 +906,22 @@ class TestStudioServerAndPackaging(unittest.TestCase):
         for token in ("22%", "28%", "18~22", "adorder", "EventSource"):
             self.assertIn(token, html, f"Expected studio HTML to contain {token!r}")
 
+        # Verify two-column layout: leftCol (1, 3, 5) and rightCol (2, 4)
+        left_idx = html.index('id="leftCol"')
+        right_idx = html.index('id="rightCol"')
+        self.assertLess(left_idx, right_idx)
+        left_html = html[left_idx:right_idx]
+        right_html = html[right_idx:]
+
+        media_idx = left_html.index('id="cardMedia"')
+        tags_idx = left_html.index('id="cardTags"')
+        dash_idx = left_html.index('id="publishDashboard"')
+        self.assertTrue(media_idx < tags_idx < dash_idx, "leftCol must order cardMedia -> cardTags -> publishDashboard")
+
+        title_idx = right_html.index('id="cardTitle"')
+        config_idx = right_html.index('id="cardConfig"')
+        self.assertLess(title_idx, config_idx, "rightCol must order cardTitle -> cardConfig")
+
     def test_api_state_and_range_video_and_mutations(self) -> None:
         # GET /api/state
         status, state, _ = http_request_json(f"{self.base_url}/api/state")
