@@ -1184,9 +1184,12 @@
             <div class="field full">
               <label class="field-label">
                 <span>空间动态</span>
-                <button type="button" class="btn-sm" id="syncDynamicBtn">同步简介首段</button>
+                <span style="display:inline-flex;align-items:center;gap:8px;">
+                  <span class="card-sub" id="dynamicCharCount">0 / 233</span>
+                  <button type="button" class="btn-sm" id="syncDynamicBtn">同步简介首段</button>
+                </span>
               </label>
-              <textarea id="dynamicInput" rows="2"></textarea>
+              <textarea id="dynamicInput" rows="2" maxlength="233"></textarea>
             </div>
 
             <div class="field full">
@@ -1663,23 +1666,52 @@
     return { valid: true, mode: "scheduled", text: val.replace("T", " ") };
   }
 
+  function clampDynamicText(text, maxLen = 233) {
+    const s = String(text || "").replace(/\\\$/g, "$").trim();
+    if (s.length <= maxLen) return s;
+    const minCut = Math.floor(maxLen / 2);
+    for (let i = Math.min(maxLen - 1, s.length - 1); i >= minCut; i--) {
+      if ("！!？?。；;".includes(s[i])) {
+        return s.slice(0, i + 1).trim();
+      }
+    }
+    for (let i = Math.min(maxLen - 1, s.length - 1); i >= minCut; i--) {
+      if ("，,、：:".includes(s[i])) {
+        return s.slice(0, i).trimEnd() + "…";
+      }
+    }
+    return s.slice(0, Math.max(1, maxLen - 1)).trimEnd() + "…";
+  }
+
+  function updateDynamicCounter() {
+    const len = $("dynamicInput").value.length;
+    const el = $("dynamicCharCount");
+    if (!el) return;
+    el.textContent = `${len} / 233`;
+    el.style.color = len > 233 ? "var(--red)" : "";
+  }
+
   function updatePublishButtonState() {
     if (!state) return;
     const titleLen = $("titleInput").value.trim().length;
+    const dynamicLen = $("dynamicInput").value.length;
     const sched = checkScheduleValidity();
     const hasReceipt = Boolean(state.receipt && state.receipt.bvid);
     const forceChecked = $("forceRepublishCheck").checked;
     const blockedByReceipt = hasReceipt && !forceChecked;
     const blockedByTitle = titleLen === 0 || titleLen > 80;
+    const blockedByDynamic = dynamicLen > 233;
     const blockedBySched = !sched.valid;
 
     const btn = $("publishBtn");
-    btn.disabled = publishing || blockedByReceipt || blockedByTitle || blockedBySched;
+    btn.disabled = publishing || blockedByReceipt || blockedByTitle || blockedByDynamic || blockedBySched;
 
     if (blockedByReceipt) {
       $("publishGuardHint").textContent = "已有投稿回执，需勾选顶部「强制重新投稿」解锁";
     } else if (blockedByTitle) {
       $("publishGuardHint").textContent = "标题字数需在 1~80 字之间（推荐 35~55 字）";
+    } else if (blockedByDynamic) {
+      $("publishGuardHint").textContent = "空间动态不能超过 233 字上限（可点击「同步简介首段」自动精简收口）";
     } else if (blockedBySched) {
       $("publishGuardHint").textContent = "请修正定时发布时间（≥5 分钟且 ≤15 天）";
     } else {
@@ -2062,6 +2094,7 @@
     $("descInput").value = state.desc || "";
     $("descCharCount").textContent = `${(state.desc || "").length} / 2000`;
     $("dynamicInput").value = state.dynamic || "";
+    updateDynamicCounter();
     renderSeasons();
 
     if (cfg.schedule_mode === "scheduled") {
@@ -2130,10 +2163,16 @@
     $("descCharCount").textContent = `${$("descInput").value.length} / 2000`;
     scheduleAutoSave();
   });
-  $("dynamicInput").addEventListener("input", scheduleAutoSave);
+  $("dynamicInput").addEventListener("input", () => {
+    updateDynamicCounter();
+    updatePublishButtonState();
+    scheduleAutoSave();
+  });
   $("syncDynamicBtn").addEventListener("click", () => {
     const firstPara = ($("descInput").value || "").split(/\n\s*\n/)[0].trim();
-    $("dynamicInput").value = firstPara;
+    $("dynamicInput").value = clampDynamicText(firstPara, 233);
+    updateDynamicCounter();
+    updatePublishButtonState();
     scheduleAutoSave();
   });
 
@@ -2146,6 +2185,11 @@
 
   document.querySelectorAll('input[name="scheduleMode"]').forEach((r) => {
     r.addEventListener("change", () => {
+      if (r.checked && r.value === "scheduled" && !$("scheduleAtInput").value) {
+        const dt = new Date(Math.ceil((Date.now() + 15 * 60 * 1000) / (5 * 60 * 1000)) * (5 * 60 * 1000));
+        const pad = (n) => String(n).padStart(2, "0");
+        $("scheduleAtInput").value = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      }
       checkScheduleValidity();
       updatePublishButtonState();
       scheduleAutoSave();

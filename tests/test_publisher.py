@@ -372,6 +372,52 @@ class TestCoreModule(unittest.TestCase):
             self.assertTrue(receipt_path.exists())
             self.assertEqual(self.core.load_receipt(pack_dir)["bvid"], "BV1xx411c7mD")
 
+    def test_clamp_dynamic_and_markdown_unescape_and_validation(self) -> None:
+        long_para = (
+            "2026 年 12 月 21 日，OpenAI 突然甩出受邀制前沿项目 Voyager 与首发王牌模型 GPT-Ada："
+            "仅凭书面规格手搓 64 位 RISC-V 处理器并启动 Linux、重写 GPU 内核最高砍掉 72% 算力硬件账单、"
+            "70 个并发智能体两天写出 37.5 万行零依赖 Safe Rust 引擎！但它为什么触及网络安全最高临界警报？"
+            "个人订阅用户到底能不能用？系统卡第 51 页疯传的“神秘新模型泄密”又是怎么回事？"
+            "一条视频基于一手官方文档与社区讨论给你彻底讲透！"
+        )
+        self.assertGreater(len(long_para), self.core.MAX_DYNAMIC_LENGTH)
+        clamped = self.core.clamp_dynamic_text(long_para)
+        self.assertLessEqual(len(clamped), self.core.MAX_DYNAMIC_LENGTH)
+        self.assertTrue(clamped.endswith("怎么回事？"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            md_path = Path(tmp) / "long-B站发布文案.md"
+            md_text = (
+                "# B站发布文案\n\n"
+                "### 一、标题\n"
+                "- **主推标题**：测试长动态截断与美元符号反转义能力验证标题示例\n\n"
+                "### 二、标签\n"
+                "`OpenAI` `GPT-Ada`\n\n"
+                "### 三、视频简介\n"
+                f"{long_para}\n\n"
+                r"定价约 \$8 / \$40 每百万 Token。"
+                "\n"
+            )
+            md_path.write_text(md_text, encoding="utf-8")
+            parsed = self.core.parse_bili_markdown(md_path)
+            self.assertLessEqual(len(parsed["dynamic"]), self.core.MAX_DYNAMIC_LENGTH)
+            self.assertIn("$8 / $40", parsed["desc"])
+            self.assertNotIn(r"\$8", parsed["desc"])
+
+        # Backwards-compatible 3-arg call still passes
+        self.assertEqual(
+            self.core.validate_submission_meta("合法标题内容测试", ["OpenAI"], "合法简介"),
+            [],
+        )
+        # 4-arg call rejects dynamic > 233 chars
+        dyn_errs = self.core.validate_submission_meta(
+            "合法标题内容测试",
+            ["OpenAI"],
+            "合法简介",
+            "动" * (self.core.MAX_DYNAMIC_LENGTH + 1),
+        )
+        self.assertTrue(any("233" in e for e in dyn_errs))
+
 
 class TestBiliApiModule(unittest.TestCase):
     """Tests for skills/bilibili-auto-publisher/scripts/bili_api.py."""
@@ -863,6 +909,70 @@ class TestBiliApiModule(unittest.TestCase):
             self.assertTrue(res["in_season"])
             self.assertTrue(res["all_passed"], f"Expected all_passed=True, checks={res['checks']}")
 
+    def test_format_biliup_error_strips_ansi_and_surfaces_tail_error(self) -> None:
+        noisy_stdout = (
+            "\x1b[2m2026-12-22 09:53:25\x1b[0m \x1b[32m INFO\x1b[0m "
+            "\x1b[2mbiliup_cli::uploader\x1b[0m\x1b[2m:\x1b[0m user: 绛洞云主\n"
+            "\x1b[2m2026-12-22 09:53:27\x1b[0m \x1b[32m INFO\x1b[0m "
+            "\x1b[2mbiliup_cli::uploader\x1b[0m\x1b[2m:\x1b[0m "
+            "https://archive.biliimg.com/bfs/archive/7dfad84735aab8a9ed8b732924b48a43b1e53bda.jpg\n"
+            "\x1b[2m2026-12-22 09:53:28\x1b[0m \x1b[31mERROR\x1b[0m "
+            "biliup_cli::uploader: 投稿失败: code=21001 动态内容超出233字限制\n"
+            '{"success": false, "error": {"code": "UPSTREAM_ERROR", "message": "code=21001 动态内容超出233字限制"}}\n'
+        )
+        formatted = self.bili_api.format_biliup_error(noisy_stdout, "")
+        self.assertNotIn("\x1b[", formatted)
+        self.assertNotIn("user: 绛洞云主", formatted)
+        self.assertIn("21001", formatted)
+        self.assertIn("233", formatted)
+
+        # Also verify execute_publish_pipeline surfaces the clean error when upload returns rc=1
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pack_dir = create_mock_pack(tmp_path)
+            cookie_path = create_mock_cookie_file(tmp_path)
+            profile = self.core.load_profile("vibe-coding-ganhuo")
+
+            def failing_runner(cmd: list[str]) -> subprocess.CompletedProcess:
+                if "upload-cover" in cmd:
+                    return subprocess.CompletedProcess(
+                        cmd,
+                        0,
+                        stdout='{"code": 0, "data": {"cover_url": "https://archive.biliimg.com/bfs/archive/c43.jpg"}}\n',
+                        stderr="",
+                    )
+                return subprocess.CompletedProcess(cmd, 1, stdout=noisy_stdout, stderr="")
+
+            submission = {
+                "title": "Antigravity弹窗点到手软？拆透三层原生沙箱权限防线实战",
+                "desc": "测试简介",
+                "dynamic": "测试动态",
+                "tags": ["AI无限竞技场", "Antigravity"],
+                "tid": 231,
+                "human_type2": 1011,
+                "copyright": 1,
+                "no_reprint": 1,
+                "dolby": 1,
+                "hires": 1,
+                "ai_declaration_enabled": True,
+                "neutral_mark": profile["neutral_mark"],
+                "season_enabled": False,
+                "adorder_enabled": False,
+                "dtime": None,
+            }
+            with self.assertRaises(RuntimeError) as ctx:
+                self.bili_api.execute_publish_pipeline(
+                    pack_dir,
+                    submission,
+                    profile,
+                    cookie_path=cookie_path,
+                    cmd_runner=failing_runner,
+                )
+            msg = str(ctx.exception)
+            self.assertIn("21001", msg)
+            self.assertNotIn("\x1b[", msg)
+            self.assertNotIn("user: 绛洞云主", msg)
+
 
 class TestStudioServerAndPackaging(unittest.TestCase):
     """Tests for server.py, web/index.html, bin/bili-publish, and plugin.json."""
@@ -1035,6 +1145,17 @@ class TestStudioServerAndPackaging(unittest.TestCase):
         )
         self.assertEqual(status, 400)
         self.assertFalse(body.get("ok", True))
+
+        # 1b) Dynamic > 233 chars -> HTTP 400 VALIDATION_ERROR
+        over_dyn_payload = dict(payload, adorder_schedule_confirmed=True, dynamic="测" * 234)
+        status_dyn, body_dyn, _ = http_request_json(
+            f"{self.base_url}/api/publish",
+            method="POST",
+            payload=over_dyn_payload,
+        )
+        self.assertEqual(status_dyn, 400)
+        self.assertEqual(body_dyn.get("code"), "VALIDATION_ERROR")
+        self.assertIn("233", body_dyn.get("error", ""))
 
         # 2) Confirmed publish with mocked pipeline -> SSE streams step + complete
         def fake_pipeline(pack_dir, submission, profile, cookie_path=None, on_event=None, **kwargs):

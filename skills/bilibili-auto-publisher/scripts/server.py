@@ -148,9 +148,13 @@ def build_initial_context(
         if isinstance(draft.get("custom_tags"), list):
             custom_tags = [str(t).strip() for t in draft["custom_tags"] if str(t).strip()][:9]
         if "desc" in draft and isinstance(draft["desc"], str):
-            desc = draft["desc"]
+            desc = draft["desc"].replace(r"\$", "$")
         if "dynamic" in draft and isinstance(draft["dynamic"], str):
-            dynamic = draft["dynamic"]
+            draft_dyn = draft["dynamic"].replace(r"\$", "$")
+            raw_first_para = desc.split("\n\n")[0].strip() if desc else ""
+            if len(draft_dyn) > core.MAX_DYNAMIC_LENGTH and draft_dyn.strip() == raw_first_para:
+                draft_dyn = core.clamp_dynamic_text(draft_dyn, core.MAX_DYNAMIC_LENGTH)
+            dynamic = draft_dyn
         if isinstance(draft.get("config"), dict):
             for k, v in draft["config"].items():
                 if k in config:
@@ -688,7 +692,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             return
 
         # Metadata validation
-        meta_errors = core.validate_submission_meta(active_title, composed_tags, desc)
+        meta_errors = core.validate_submission_meta(active_title, composed_tags, desc, dynamic)
         if meta_errors:
             self._send_json(
                 HTTPStatus.BAD_REQUEST,

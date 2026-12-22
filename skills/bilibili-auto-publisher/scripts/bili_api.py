@@ -97,6 +97,9 @@ POSITIVE_DOMAIN_RULES: tuple[tuple[str, float], ...] = (
 )
 
 _TOKEN_RE = re.compile(r"[a-zA-Z0-9_+#.-]{2,}|[\u4e00-\u9fff]{2,}")
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_ROUTINE_TRACING_RE = re.compile(r"\b(?:INFO|DEBUG|TRACE)\b")
+_ERROR_SIGNAL_RE = re.compile(r"(?:\b(?:ERROR|WARN|FAIL|FAILED)\b|error|failed|失败|错误)", re.IGNORECASE)
 
 
 def resolve_biliup_bin() -> str:
@@ -152,6 +155,94 @@ def parse_biliup_json_output(stdout: str) -> dict[str, Any]:
         return last_obj
 
     raise ValueError("No valid JSON object found in biliup output")
+
+
+def _extract_json_error_summary(obj: dict[str, Any]) -> str:
+    """Format a concise human-readable error message from a biliup/Bilibili JSON envelope."""
+    parts: list[str] = []
+    err_val = obj.get("error")
+    if isinstance(err_val, dict):
+        code = err_val.get("code") or err_val.get("result_code") or obj.get("result_code") or obj.get("code")
+        msg = err_val.get("message") or err_val.get("msg") or ""
+        details = err_val.get("details") or err_val.get("detail")
+        if code not in (None, "", 0):
+            parts.append(f"[{code}]")
+        if msg:
+            parts.append(str(msg).strip())
+        if details:
+            det_str = json.dumps(details, ensure_ascii=False) if isinstance(details, (dict, list)) else str(details).strip()
+            if det_str and det_str not in " ".join(parts):
+                parts.append(det_str)
+    elif isinstance(err_val, str) and err_val.strip():
+        code = obj.get("result_code") or obj.get("code")
+        if code not in (None, "", 0):
+            parts.append(f"[{code}]")
+        parts.append(err_val.strip())
+    else:
+        code = obj.get("code")
+        msg = obj.get("message") or obj.get("msg") or ""
+        if code not in (None, "", 0) or obj.get("success") is False:
+            if code not in (None, "", 0):
+                parts.append(f"[code={code}]")
+            if msg:
+                parts.append(str(msg).strip())
+    return " ".join(p for p in parts if p).strip()
+
+
+def format_biliup_error(
+    stdout: str | None,
+    stderr: str | None,
+    max_chars: int = 500,
+) -> str:
+    """Extract clean, actionable error detail from biliup stdout/stderr without head-truncation."""
+    clean_out = _ANSI_ESCAPE_RE.sub("", stdout or "").strip()
+    clean_err = _ANSI_ESCAPE_RE.sub("", stderr or "").strip()
+
+    json_summary = ""
+    for candidate in (clean_out, clean_err):
+        if not candidate:
+            continue
+        try:
+            parsed = parse_biliup_json_output(candidate)
+        except ValueError:
+            continue
+        summary = _extract_json_error_summary(parsed)
+        if summary:
+            json_summary = summary
+            break
+
+    meaningful_lines: list[str] = []
+    seen_lines: set[str] = set()
+    for stream in (clean_err, clean_out):
+        for raw_line in stream.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line.startswith("{") and line.endswith("}"):
+                continue
+            if _ROUTINE_TRACING_RE.search(line) and not _ERROR_SIGNAL_RE.search(line):
+                continue
+            if line not in seen_lines:
+                seen_lines.add(line)
+                meaningful_lines.append(line)
+
+    tail_lines = meaningful_lines[-5:]
+    combined_parts: list[str] = []
+    if json_summary:
+        combined_parts.append(json_summary)
+    for line in tail_lines:
+        if not json_summary or line not in json_summary:
+            combined_parts.append(line)
+
+    if combined_parts:
+        result = " | ".join(combined_parts)
+    else:
+        fallback = clean_err or clean_out or "unknown error"
+        result = fallback[-max_chars:]
+
+    if len(result) > max_chars:
+        result = "…" + result[-(max_chars - 1) :]
+    return result
 
 
 def load_cookie_header(cookie_path: Path | str) -> tuple[str, str, str]:
@@ -759,8 +850,8 @@ def upload_cover_4x3(
     ]
     proc = runner(cmd)
     if proc.returncode != 0:
-        err_detail = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(f"biliup video upload-cover failed (rc={proc.returncode}): {err_detail[:300]}")
+        err_detail = format_biliup_error(proc.stdout, proc.stderr)
+        raise RuntimeError(f"biliup video upload-cover failed (rc={proc.returncode}): {err_detail}")
 
     parsed = parse_biliup_json_output(proc.stdout)
     data = parsed.get("data") if isinstance(parsed.get("data"), dict) else parsed
@@ -1382,7 +1473,7 @@ def execute_publish_pipeline(
     else:
         tags = core.compose_tags(submission.get("selected_topic"), submission.get("custom_tags") or [])
 
-    meta_errors = core.validate_submission_meta(title, tags, desc)
+    meta_errors = core.validate_submission_meta(title, tags, desc, dynamic)
     if meta_errors:
         raise ValueError("; ".join(meta_errors))
 
@@ -1454,8 +1545,8 @@ def execute_publish_pipeline(
         submit_started_ts = int(time.time())
         proc = runner(cmd)
         if proc.returncode != 0:
-            err_detail = (proc.stderr or proc.stdout or "").strip()
-            raise RuntimeError(f"biliup upload failed (rc={proc.returncode}): {err_detail[:300]}")
+            err_detail = format_biliup_error(proc.stdout, proc.stderr)
+            raise RuntimeError(f"biliup upload failed (rc={proc.returncode}): {err_detail}")
 
         # Tier 1: JSON envelope
         bvid = ""
@@ -1470,8 +1561,8 @@ def execute_publish_pipeline(
         if isinstance(upload_resp, dict):
             if upload_resp.get("success") is False:
                 err_msg = (
-                    upload_resp.get("error")
-                    or upload_resp.get("message")
+                    _extract_json_error_summary(upload_resp)
+                    or format_biliup_error(proc.stdout, proc.stderr)
                     or "biliup upload reported success=false"
                 )
                 raise RuntimeError(f"biliup upload failed: {err_msg}")

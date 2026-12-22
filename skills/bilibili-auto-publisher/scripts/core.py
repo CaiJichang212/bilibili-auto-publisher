@@ -33,16 +33,19 @@ _HEADING_RE = re.compile(r"^\s*#{2,3}\s*(.+?)\s*$")
 _BACKTICK_RE = re.compile(r"`([^`]+)`")
 _MIN_SCHEDULE_DIFF = 300
 _MAX_SCHEDULE_DIFF = 15 * 86400
+MAX_DYNAMIC_LENGTH = 233
 
 __all__ = [
     "PLUGIN_ROOT",
     "DEFAULT_PROFILE_NAME",
     "DRAFT_FILENAME",
     "RECEIPT_FILENAME",
+    "MAX_DYNAMIC_LENGTH",
     "load_profile",
     "list_profiles",
     "inspect_image_info",
     "find_assets",
+    "clamp_dynamic_text",
     "parse_bili_markdown",
     "detect_keyword_stuffing",
     "analyze_title",
@@ -377,6 +380,24 @@ def find_assets(pack_dir: Path) -> dict[str, Any]:
     }
 
 
+def clamp_dynamic_text(text: str, max_len: int = MAX_DYNAMIC_LENGTH) -> str:
+    """Normalize and clamp Bilibili dynamic text to <= max_len (default 233) at a natural boundary."""
+    s = (text or "").replace(r"\$", "$").strip()
+    if len(s) <= max_len:
+        return s
+
+    min_cut = max_len // 2
+    for idx in range(min(max_len - 1, len(s) - 1), min_cut - 1, -1):
+        if s[idx] in ("！", "!", "？", "?", "。", "；", ";"):
+            return s[: idx + 1].strip()
+
+    for idx in range(min(max_len - 1, len(s) - 1), min_cut - 1, -1):
+        if s[idx] in ("，", ",", "、", "：", ":"):
+            return s[:idx].rstrip() + "…"
+
+    return s[: max(1, max_len - 1)].rstrip() + "…"
+
+
 def parse_bili_markdown(md_path: Path) -> dict[str, Any]:
     """Parse Bilibili publish copy markdown into raw titles, custom tags, desc, and dynamic."""
     text = Path(md_path).read_text(encoding="utf-8")
@@ -421,8 +442,9 @@ def parse_bili_markdown(md_path: Path) -> dict[str, Any]:
                 continue
             desc_lines.append(line)
 
-    desc = "\n".join(desc_lines).strip()
-    dynamic = desc.split("\n\n")[0].strip() if desc else ""
+    desc = "\n".join(desc_lines).strip().replace(r"\$", "$")
+    first_para = desc.split("\n\n")[0].strip() if desc else ""
+    dynamic = clamp_dynamic_text(first_para, MAX_DYNAMIC_LENGTH)
 
     return {
         "titles_raw": titles_raw,
@@ -821,8 +843,13 @@ def compose_tags(selected_topic: dict[str, Any] | None, custom_tags: list[str]) 
     return result
 
 
-def validate_submission_meta(title: str, tags: list[str], desc: str) -> list[str]:
-    """Validate Bilibili submission title, tags, and description constraints."""
+def validate_submission_meta(
+    title: str,
+    tags: list[str],
+    desc: str,
+    dynamic: str = "",
+) -> list[str]:
+    """Validate Bilibili submission title, tags, description, and dynamic constraints."""
     errors: list[str] = []
     title_str = title if isinstance(title, str) else ""
     if len(title_str.strip()) < 1:
@@ -846,6 +873,10 @@ def validate_submission_meta(title: str, tags: list[str], desc: str) -> list[str
     desc_str = desc if isinstance(desc, str) else ""
     if len(desc_str) > 2000:
         errors.append(f"简介超过 2000 字上限（当前 {len(desc_str)} 字）")
+
+    dynamic_str = dynamic if isinstance(dynamic, str) else ""
+    if len(dynamic_str) > MAX_DYNAMIC_LENGTH:
+        errors.append(f"空间动态超过 {MAX_DYNAMIC_LENGTH} 字上限（当前 {len(dynamic_str)} 字）")
 
     return errors
 

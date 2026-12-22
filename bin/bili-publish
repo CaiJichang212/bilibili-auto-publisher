@@ -467,7 +467,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
     desc = str(ctx.get("desc") or "")
     dynamic = str(ctx.get("dynamic") or "")
 
-    errors = core.validate_submission_meta(title, composed_tags, desc)
+    errors = core.validate_submission_meta(title, composed_tags, desc, dynamic)
     if errors:
         if args.json:
             _print_json({"ok": False, "errors": errors})

@@ -72,7 +72,7 @@ When `biliup upload --submit web` submits to `x/vu/web/add/v3`, the following fi
   - Disabled: omitted completely from `extra_fields`.
 - **Audio & Copyright Flags**:
   - `copyright: 1` (自制), `no_reprint: 1` (未经作者授权禁止转载), `dolby: 1`, `lossless_music: 1` (Hi-Res).
-  - `dynamic`: extracted from the first paragraph of the video description.
+  - `dynamic`: extracted from the first paragraph of the video description, strictly clamped to **`≤ 233` characters** at a natural sentence boundary (`core.clamp_dynamic_text`).
 
 ---
 
@@ -116,7 +116,7 @@ When `biliup upload --submit web` submits to `x/vu/web/add/v3`, the following fi
 | `-111` | CSRF 校验失败 | Ensure `bili_jct` cookie in `~/.bilibili/cookies.json` matches the active session. |
 | `-400` | 请求参数错误 | Inspect `extra_fields` JSON serialization, `tid`, `cover43`, and tag count (`≤10`). |
 | `-403` | 访问权限不足 / 账号状态异常 | Verify account Creator Center permissions or season ownership. |
-| `21001` | 投稿参数不合法 | Check required fields (`title ≤ 80`, `desc`, `tid`, `tag` non-empty, valid `human_type2`). |
+| `21001` | 投稿参数不合法 | Check required fields (`title ≤ 80`, `desc ≤ 2000`, `dynamic ≤ 233`, `tid`, `tag` non-empty, valid `human_type2`). |
 | `21015` / `21028` | 重复投稿或标题冲突 | Change title or verify whether `.bili_publish_receipt.json` already recorded this video. |
 | `21070` | 投稿频率限制 / 风控拦截 | Wait 1–5 minutes before retrying; avoid rapid repeated submissions. |
 | `21540` | 定时发布时间不合法 | Ensure `dtime` is strictly within `now + 5 minutes` to `now + 15 days` and uses `biliup upload --submit web`. |
