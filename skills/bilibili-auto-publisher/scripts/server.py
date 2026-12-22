@@ -59,9 +59,12 @@ def _normalize_fused_titles(
 
 
 def _default_config_from_profile(profile: dict[str, Any]) -> dict[str, Any]:
-    neutral_mark = str(
-        profile.get("neutral_mark") or "作者声明：该视频使用人工智能合成技术"
-    )
+    raw_mark = str(profile.get("neutral_mark") or "").strip()
+    if not raw_mark or raw_mark == "作者声明：该视频使用人工智能合成技术":
+        neutral_mark = "含AI生成内容"
+    else:
+        neutral_mark = raw_mark
+    cs_id = int(profile.get("creation_statement_id", 1))
     season_id = profile.get("season_id")
     section_id = profile.get("section_id")
     adorder_id = profile.get("adorder_id")
@@ -70,7 +73,8 @@ def _default_config_from_profile(profile: dict[str, Any]) -> dict[str, Any]:
         "human_type2": profile.get("human_type2", 1011),
         "copyright": int(profile.get("copyright", 1)),
         "no_reprint": int(profile.get("no_reprint", 1)),
-        "ai_declaration_enabled": bool(profile.get("neutral_mark")),
+        "ai_declaration_enabled": bool(cs_id > 0 or profile.get("neutral_mark")),
+        "creation_statement_id": cs_id,
         "neutral_mark": neutral_mark,
         "dolby": int(profile.get("dolby", 1)),
         "hires": int(profile.get("hires", 1)),
@@ -159,6 +163,9 @@ def build_initial_context(
             for k, v in draft["config"].items():
                 if k in config:
                     config[k] = v
+            if config.get("neutral_mark") == "作者声明：该视频使用人工智能合成技术":
+                config["neutral_mark"] = "含AI生成内容"
+                config["creation_statement_id"] = 1
         for slot_key, attr in (("cover_16x9_path", "16x9"), ("cover_4x3_path", "4x3")):
             p_str = draft.get(slot_key)
             if p_str:
@@ -725,9 +732,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             "copyright": int(cfg.get("copyright", 1)),
             "no_reprint": int(cfg.get("no_reprint", 1)),
             "ai_declaration_enabled": bool(cfg.get("ai_declaration_enabled", True)),
-            "neutral_mark": str(
-                cfg.get("neutral_mark") or "作者声明：该视频使用人工智能合成技术"
-            ),
+            "creation_statement_id": int(cfg.get("creation_statement_id") or 1),
+            "neutral_mark": str(cfg.get("neutral_mark") or "含AI生成内容"),
             "dolby": int(cfg.get("dolby", 1)),
             "hires": int(cfg.get("hires", 1)),
             "season_enabled": bool(cfg.get("season_enabled", False)),

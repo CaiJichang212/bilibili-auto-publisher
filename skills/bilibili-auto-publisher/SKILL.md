@@ -69,7 +69,7 @@ What `preview` does (strictly read-only):
 - Opens the local browser studio where the user can:
   - Review the `.mp4` video and `16:9` / `4:3` dual covers with a toggleable **bottom-right `22% × 28%` duration badge safe-zone overlay**.
   - Switch between the 3 fused titles and 3 raw `.md` titles, with a live `18~22` hook marker and `35~55` length meter.
-  - Edit `1+9` tags (1 bound activity topic + 9 deduplicated custom tags), toggle AI declaration (`neutral_mark`), audio flags (Dolby + Hi-Res), season, and video commerce (`adorder_id`).
+  - Edit `1+9` tags (1 bound activity topic + 9 deduplicated custom tags), toggle AI creation statement (`creation_statement: {"id": 1}` 「含AI生成内容」), audio flags (Dolby + Hi-Res), season, and video commerce (`adorder_id`).
   - Set immediate or scheduled release (`≥5m` to `≤15d`, routed via `biliup upload --submit web --dtime <ts>`).
   - Click **发布** to trigger the 4-step SSE streaming pipeline (`upload_cover_43` → `submit_archive` → `add_season` → `verify_readback`).
 
@@ -86,7 +86,7 @@ Once publishing finishes (or when checking an existing submission), inspect `.bi
 Present a concise readback checklist covering:
 - **BV / AID** and studio link
 - **Final Title** (char count) & **Dual Covers** (`16:9` + `4:3` BFS URL)
-- **Partition & Flags**: `tid: 231` / `human_type2: 1011`, AI declaration (`neutral_mark`), self-made no-reprint, Dolby / Hi-Res
+- **Partition & Flags**: `tid: 231` / `human_type2: 1011`, creation statement (`creation_statement: {"id": 1}` 「含AI生成内容」), self-made no-reprint (`copyright: 1`, `no_reprint: 1`), Dolby / Hi-Res
 - **1+9 Tags & Activity**: bound `topic_id` + `mission_id` + 9 custom tags
 - **Season & Commerce**: `episodes/add` season binding & `adorder_id` state
 - **Schedule & Guide Card**: `dtime` (if scheduled) and `player/wbi/v2` `guide_attention` / `auto_create` readback status

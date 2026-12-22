@@ -1,7 +1,7 @@
 {
   "name": "bilibili-auto-publisher",
   "displayName": "Bilibili Auto Publisher",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Pure-stdlib Bilibili Creator Studio automation with 35-55 char semantic title fusion, dual 16:9/4:3 cover review with duration safe-zone overlay, 1+9 activity topic binding, 5m-15d scheduling via biliup upload --submit web, SSE streaming publish, and readback verification.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

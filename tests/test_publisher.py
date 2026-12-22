@@ -522,7 +522,8 @@ class TestBiliApiModule(unittest.TestCase):
         self.assertEqual(extra_on["cover43"], cover43_url)
         self.assertEqual(extra_on["human_type2"], 1011)
         self.assertEqual(extra_on["topic_id"], 555666)
-        self.assertEqual(extra_on["neutral_mark"], profile["neutral_mark"])
+        self.assertEqual(extra_on["creation_statement"], {"id": 1})
+        self.assertNotIn("neutral_mark", extra_on)
         self.assertEqual(extra_on["adorder_id"], 929388965213737000)
 
         # Case 2: AI declaration OFF, adorder OFF, immediate (no dtime)
@@ -535,6 +536,7 @@ class TestBiliApiModule(unittest.TestCase):
         )
         self.assertNotIn("--quiet", cmd_off)
         self.assertNotIn("--dtime", cmd_off)
+        self.assertNotIn("creation_statement", extra_off)
         self.assertNotIn("neutral_mark", extra_off)
         self.assertNotIn("adorder_id", extra_off)
         self.assertNotIn("adorder_type", extra_off)
@@ -602,6 +604,7 @@ class TestBiliApiModule(unittest.TestCase):
                 "dolby": 1,
                 "hires": 1,
                 "ai_declaration_enabled": True,
+                "creation_statement_id": 1,
                 "neutral_mark": profile["neutral_mark"],
                 "selected_topic": {"topic_id": 555666, "name": "AI无限竞技场", "mission_id": 405001},
                 "season_enabled": True,
@@ -724,6 +727,7 @@ class TestBiliApiModule(unittest.TestCase):
                 "dolby": 1,
                 "hires": 1,
                 "ai_declaration_enabled": True,
+                "creation_statement_id": 1,
                 "neutral_mark": profile["neutral_mark"],
                 "selected_topic": {"topic_id": 555666, "name": "AI无限竞技场", "mission_id": 405001},
                 "season_enabled": True,
@@ -823,6 +827,7 @@ class TestBiliApiModule(unittest.TestCase):
                 "dolby": 1,
                 "hires": 1,
                 "ai_declaration_enabled": True,
+                "creation_statement_id": 1,
                 "neutral_mark": profile["neutral_mark"],
                 "selected_topic": {"topic_id": 555666, "name": "AI无限竞技场", "mission_id": 405001},
                 "season_enabled": True,
@@ -868,8 +873,8 @@ class TestBiliApiModule(unittest.TestCase):
                                 "dtime": 1797848700,
                                 "attrs": {"is_dolby": 1, "lossless_music": 1},
                                 "creation_statement": {
-                                    "id": 101,
-                                    "content": "作者声明：该视频使用人工智能合成技术",
+                                    "id": 1,
+                                    "content": "含AI生成内容",
                                 },
                                 "adorder_id": 929388965213737000,
                                 "adorder_name": "带货计划",
@@ -890,6 +895,7 @@ class TestBiliApiModule(unittest.TestCase):
                 "tags": ["B站AI无限竞技场", "Google Antigravity", "AI编程智能体"],
                 "mission_id": 4070254,
                 "ai_declaration_enabled": True,
+                "creation_statement_id": 1,
                 "dolby": 1,
                 "hires": 1,
                 "season_enabled": True,
@@ -908,6 +914,9 @@ class TestBiliApiModule(unittest.TestCase):
             )
             self.assertTrue(res["in_season"])
             self.assertTrue(res["all_passed"], f"Expected all_passed=True, checks={res['checks']}")
+            ai_chk = next(c for c in res["checks"] if c["key"] == "ai_declaration")
+            self.assertEqual(ai_chk["status"], "pass")
+            self.assertEqual(ai_chk["actual"], "含AI生成内容 (id=1)")
 
     def test_format_biliup_error_strips_ansi_and_surfaces_tail_error(self) -> None:
         noisy_stdout = (
@@ -955,6 +964,7 @@ class TestBiliApiModule(unittest.TestCase):
                 "dolby": 1,
                 "hires": 1,
                 "ai_declaration_enabled": True,
+                "creation_statement_id": 1,
                 "neutral_mark": profile["neutral_mark"],
                 "season_enabled": False,
                 "adorder_enabled": False,

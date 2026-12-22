@@ -64,9 +64,9 @@ When `biliup upload --submit web` submits to `x/vu/web/add/v3`, the following fi
   - Tag #1 = bound activity topic name, followed by up to 9 case-insensitively deduplicated custom tags (max 10 total).
   - `topic_id` passed in `extra_fields` (and `topic_name` if required), plus `--mission-id <id>` when `mission_id > 0`.
   - Topic ranking boosts `mission_id > 0` official reward activities and tech/AI keywords, while penalizing off-topic entertainment noise.
-- **AI Declaration (`neutral_mark`)**:
-  - Enabled: `extra_fields.neutral_mark = "该视频包含AI生成内容"` (or profile value).
-  - Disabled: omitted / empty string.
+- **AI Declaration (`creation_statement`)**:
+  - Enabled: `extra_fields.creation_statement = {"id": 1}` (`「含AI生成内容」`, paired with `copyright: 1` 自制 + `no_reprint: 1` 禁止转载).
+  - Disabled: omitted completely from `extra_fields`.
 - **Video Commerce (`adorder`)**:
   - Enabled: `extra_fields.adorder_id = 929388965213737000`, `extra_fields.adorder_type = 2`.
   - Disabled: omitted completely from `extra_fields`.

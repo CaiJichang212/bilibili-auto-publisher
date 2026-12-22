@@ -917,9 +917,17 @@ def build_biliup_upload_command(
 
     ai_declaration_enabled = bool(submission.get("ai_declaration_enabled", True))
     if ai_declaration_enabled:
-        neutral_mark = str(submission.get("neutral_mark") or profile.get("neutral_mark") or "").strip()
-        if neutral_mark:
-            extra_fields["neutral_mark"] = neutral_mark
+        cs_id_raw = (
+            submission["creation_statement_id"]
+            if submission.get("creation_statement_id") is not None
+            else profile.get("creation_statement_id", 1)
+        )
+        if cs_id_raw is not None and int(cs_id_raw) > 0:
+            extra_fields["creation_statement"] = {"id": int(cs_id_raw)}
+        else:
+            neutral_mark = str(submission.get("neutral_mark") or profile.get("neutral_mark") or "").strip()
+            if neutral_mark:
+                extra_fields["neutral_mark"] = neutral_mark
 
     selected_topic = submission.get("selected_topic")
     topic_id = submission.get("topic_id")
@@ -1211,17 +1219,28 @@ def verify_submission(
             "pass" if act_mid == exp_mid else "warn",
         )
 
-    # AI declaration check
+    # AI declaration / creation statement check
     if expected.get("ai_declaration_enabled"):
         cs = archive.get("creation_statement")
-        cs_content = cs.get("content") if isinstance(cs, dict) else ""
-        act_ai_mark = str(archive.get("neutral_mark") or cs_content or "").strip()
+        cs_id = int(cs.get("id") or 0) if isinstance(cs, dict) else 0
+        cs_content = str(cs.get("content") or "").strip() if isinstance(cs, dict) else ""
+        act_ai_mark = cs_content or str(archive.get("neutral_mark") or "").strip()
+        act_disp = f"{act_ai_mark} (id={cs_id})" if (act_ai_mark and cs_id) else (act_ai_mark or "未检出")
+        if expected.get("creation_statement_id") is not None:
+            exp_cs_id = int(expected["creation_statement_id"])
+            exp_disp = f"含AI生成内容 (id={exp_cs_id})" if exp_cs_id == 1 else f"id={exp_cs_id}"
+            ai_ok = (cs_id == exp_cs_id) or (
+                cs_id == 0 and exp_cs_id == 1 and act_ai_mark == "含AI生成内容"
+            )
+        else:
+            exp_disp = "已开启"
+            ai_ok = bool(act_ai_mark)
         _add_check(
             "ai_declaration",
-            "AI 生成声明",
-            "已开启",
-            act_ai_mark or "未检出",
-            "pass" if act_ai_mark else "warn",
+            "创作声明",
+            exp_disp,
+            act_disp,
+            "pass" if ai_ok else "warn",
         )
 
     # Audio quality (Dolby / Hi-Res) check
@@ -1683,6 +1702,7 @@ def execute_publish_pipeline(
             "topic_id": extra_fields.get("topic_id"),
             "mission_id": int(eff_mission_id) if eff_mission_id else None,
             "ai_declaration_enabled": bool(effective_submission.get("ai_declaration_enabled", True)),
+            "creation_statement_id": (extra_fields.get("creation_statement") or {}).get("id"),
             "dolby": eff_dolby,
             "hires": eff_hires,
             "adorder_enabled": adorder_enabled,
